@@ -36,11 +36,12 @@ Common problems and fixes for local development on Windows (PowerShell) and for 
 
 ## Auth and permissions
 
-### Login page has no dev login option
-- `ALLOW_DEV_LOGIN` is `false`. Set `ALLOW_DEV_LOGIN=true` in `backend/.env` for local development and restart. Do not enable in production.
+### Login page has no email sign-in option
+- `ALLOW_DEV_LOGIN` is `false` (either explicitly set, or Google OAuth is configured on Vercel). Set `ALLOW_DEV_LOGIN=true` in `backend/.env` for local/demo use and restart. Do not leave it enabled in public production; configure Google OAuth instead.
 
 ### Google sign-in unavailable
-- `/api/auth/config` reports `google_oauth_enabled: false`. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` (default `http://localhost:8000/api/auth/google/callback`), register the redirect URI in Google Cloud Console, and restart. The frontend login button appears based on the config response.
+- `/api/auth/config` reports `google_oauth_enabled: false`. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` (default `http://localhost:8000/api/auth/google/callback`, or `https://medifact-amber.vercel.app/api/auth/google/callback` on Vercel), register the redirect URI in Google Cloud Console, and restart/redeploy. The Google button appears only when both client ID and secret are configured.
+- On Vercel, if Google OAuth is not configured and `ALLOW_DEV_LOGIN` is unset, email sign-in is enabled as a demo fallback. Once Google works, set `ALLOW_DEV_LOGIN=false`.
 
 ### Doctor portal shows "pending verification" lock screen
 - Expected until an admin approves the doctor. Complete `/doctor/profile` first. Approve with:
@@ -86,12 +87,13 @@ Common problems and fixes for local development on Windows (PowerShell) and for 
 ### Upload rejected / too large
 - Limit is `MAX_UPLOAD_MB` (default 15). Increase in `.env` if needed. Unsupported types/extensions are rejected; use PDF or images.
 
-### Scanned image upload extracts no text
-- Tesseract is not installed (check `/api/auth/config` → `ocr.*`). Install Tesseract OCR for Windows and either add it to PATH or set `TESSERACT_CMD` to `tesseract.exe`; optionally adjust `OCR_LANG`. Restart the backend. PDFs with a selectable text layer work without Tesseract.
+### Scanned image or scanned PDF extracts no text
+- `/api/auth/config` → `ocr.groq_vision_available` is `false` and Tesseract is not installed. Set `GROQ_API_KEY` (and optionally `GROQ_VISION_MODEL`; default `qwen/qwen3.8-27b`) to use Groq vision directly for images and scanned PDF pages.
+- Or install Tesseract OCR for Windows and either add it to PATH or set `TESSERACT_CMD` to `tesseract.exe`; optionally adjust `OCR_LANG`. Restart the backend. Tesseract is the fallback when Groq vision is unavailable or fails. PDFs with a selectable text layer work without either.
 - You can still verify records manually by typing structured data.
 
 ### AI assistant answers are short and template-like
-- No `GROQ_API_KEY` is configured, so mode is `local_retrieval` (deterministic retrieval with citations). Set `GROQ_API_KEY` (and optionally `GROQ_MODEL`, `GROQ_TIMEOUT_SECONDS`) in `backend/.env` and restart. If Groq errors/timeouts occur, the app falls back to local retrieval and reports `mode`/fallback status.
+- No `GROQ_API_KEY` is configured, so mode is `local_retrieval` (deterministic retrieval with citations). Set `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-20b`, and optionally `GROQ_TIMEOUT_SECONDS` in `backend/.env` and restart. If Groq errors/timeouts occur, the app falls back to local retrieval and reports `mode`/fallback status.
 
 ### Assistant refuses to answer an emergency-sounding question
 - Intentional: emergency indicators (English/Urdu) return a fixed escalation response and skip generation. See [AI_SAFETY.md](AI_SAFETY.md).

@@ -12,9 +12,6 @@ import SiteFooter from "@/components/SiteFooter";
 interface AuthConfig {
   google_oauth_enabled: boolean;
   dev_login_enabled: boolean;
-  groq_enabled: boolean;
-  ai_mode: "groq" | "local_retrieval";
-  ocr: { pdf_text_supported?: boolean; tesseract_available?: boolean; note?: string };
 }
 
 function safeNext(raw: string, role: "patient" | "doctor"): string | null {
@@ -97,7 +94,7 @@ function LoginInner() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pb-14 sm:px-0">
         <div className="mb-5 text-center">
           <h1 className="text-2xl font-semibold tracking-tight text-navy-900">Welcome to MediFact AI</h1>
-          <p className="mt-1 text-sm text-slate-500">Choose how you want to sign in.</p>
+          <p className="mt-1 text-sm text-slate-500">Sign in to manage your health records securely.</p>
         </div>
 
         <Card>
@@ -148,76 +145,56 @@ function LoginInner() {
                   <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84Z" />
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38Z" />
                 </svg>
-                Continue with Google ({role})
+                Continue with Google
               </a>
-              {config.dev_login_enabled && (
-                <div className="my-4 flex items-center gap-3 text-[11px] uppercase tracking-wide text-slate-400">
-                  <span className="h-px flex-1 bg-slate-200" />
-                  or use dev login
-                  <span className="h-px flex-1 bg-slate-200" />
-                </div>
-              )}
             </div>
           )}
 
           {config ? (
             config.dev_login_enabled ? (
-              <form onSubmit={devLogin} className="space-y-3.5">
-                <Field label="Email address" required>
-                  <Input
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder={role === "doctor" ? "dr.ayesha@example.com" : "sara@example.com"}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </Field>
-                <Field label="Display name" hint="Optional for a new account; existing accounts keep their name.">
-                  <Input
-                    type="text"
-                    placeholder={role === "doctor" ? "Ayesha Khan" : "Sara Ahmed"}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </Field>
-                <Button type="submit" variant="teal" size="md" loading={busy} className="w-full">
-                  {busy ? "Signing in…" : `Continue as ${role}`}
-                </Button>
-                <p className="text-center text-[11px] leading-relaxed text-slate-500">
-                  Dev login is for local development and synthetic testing. Disable it with{" "}
-                  <code className="rounded bg-slate-100 px-1">ALLOW_DEV_LOGIN=false</code> in production.
-                </p>
-              </form>
-            ) : (
+              <>
+                {config.google_oauth_enabled && (
+                  <div className="mb-4 flex items-center gap-3 text-[11px] uppercase tracking-wide text-slate-400">
+                    <span className="h-px flex-1 bg-slate-200" />
+                    or continue with email
+                    <span className="h-px flex-1 bg-slate-200" />
+                  </div>
+                )}
+                <form onSubmit={devLogin} className="space-y-3.5">
+                  <Field label="Email address" required>
+                    <Input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      placeholder={role === "doctor" ? "dr.ayesha@example.com" : "sara@example.com"}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Display name" hint="Optional for a new account; existing accounts keep their name.">
+                    <Input
+                      type="text"
+                      placeholder={role === "doctor" ? "Ayesha Khan" : "Sara Ahmed"}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </Field>
+                  <Button type="submit" variant="teal" size="md" loading={busy} className="w-full">
+                    {busy ? "Signing in…" : `Continue as ${role}`}
+                  </Button>
+                </form>
+              </>
+            ) : !config.google_oauth_enabled ? (
               <Alert tone="info">
-                Dev login is disabled on this server. Sign in with Google to continue.
+                Sign-in is temporarily unavailable. Please contact the administrator.
               </Alert>
-            )
+            ) : null
           ) : !configError ? (
             <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading sign-in options…
             </div>
           ) : null}
         </Card>
-
-        {config && (
-          <div className="mt-4 space-y-1 text-center text-[11px] text-slate-500">
-            <p>
-              AI mode: <span className="font-medium text-navy-800">{config.ai_mode === "groq" ? "Groq enabled" : "Local deterministic retrieval (no AI key configured)"}</span>
-            </p>
-            <p>
-              OCR:{" "}
-              <span className="font-medium text-navy-800">
-                {config.ocr?.tesseract_available
-                  ? "PDF text + image OCR ready"
-                  : config.ocr?.pdf_text_supported
-                  ? "PDF text layer ready · image OCR unavailable (Tesseract not installed)"
-                  : "unavailable"}
-              </span>
-            </p>
-          </div>
-        )}
 
         <div className="mt-6 text-center">
           <Link href="/" className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">

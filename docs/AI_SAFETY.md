@@ -15,7 +15,7 @@ MediFact AI uses AI as an **assistive layer**, never as an authority. This docum
 
 ### OCR (`services/ocr.py`)
 - PDF text layer extraction via PyMuPDF; this works without any external binary.
-- Image OCR via Tesseract only if the binary is available. The status endpoint reports `tesseract_available` honestly. If missing, records are saved with extracted text unavailable (or whatever the PDF layer provided) and `processing_status`/`processing_message` explain the limitation; no fabricated text is produced.
+- Images and scanned PDFs: direct Groq vision extraction when `GROQ_API_KEY` is configured (up to 8 PDF pages per document), with local Tesseract OCR as fallback when the binary is available. The status endpoint reports `groq_vision_available` and `tesseract_available` honestly. If neither is available, records are saved with extracted text unavailable (or whatever the PDF layer provided) and `processing_status`/`processing_message` explain the limitation; no fabricated text is produced.
 - Raw extracted text is stored untouched in `medical_records.extracted_text`. Corrections happen in structured fields, preserving provenance.
 
 ### Structured extraction (`services/extractors.py`, `services/agents.py`)
@@ -58,7 +58,7 @@ MediFact AI uses AI as an **assistive layer**, never as an authority. This docum
 - `agent_runs`: agent name, status (`ok`/`fallback`/`error`/`blocked`), mode, **user id and record id only**, duration, and a non-sensitive ≤500-char detail. No prompts, no extracted text, no answers.
 - `ai_message_sources` stores labels (record titles/test names) needed to display citations; message content is stored per user and deletable with the conversation.
 - Assistant conversations are owner-scoped; `DELETE /api/ai/conversations/{id}` removes messages and sources.
-- Groq requests (when enabled) are outbound HTTPS calls containing only the user's question and the minimal retrieved context needed; no other users' data and no credentials are included. Operators enabling Groq should review Groq's data-handling terms.
+- Groq requests (when enabled) are outbound HTTPS calls. For assistants, they contain only the user's question and the minimal retrieved context needed; for images/scanned PDFs, rendered page images are sent for transcription. No other users' data or credentials are included. Operators enabling Groq should review Groq's data-handling terms and obtain any required patient consent.
 - API keys and secrets live only in backend environment variables and are never sent to the browser; `/api/auth/config` exposes booleans only.
 
 ## 7. What the AI deliberately does **not** do

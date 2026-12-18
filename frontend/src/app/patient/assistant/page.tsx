@@ -6,8 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiDelete, apiGet, apiPost, errMsg, qs } from "@/lib/api";
 import { useFamily } from "@/lib/useFamily";
 import FamilySelect from "@/components/FamilySelect";
-import { fmtDateTime, titleCase } from "@/lib/format";
-import { Alert, Badge, Button, Card, EmptyState, ErrorNote, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
+import { fmtDateTime } from "@/lib/format";
+import { Alert, Button, Card, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
 
 interface Source {
   id?: string;
@@ -44,15 +44,7 @@ interface AssistantResponse {
   user_message: Msg;
   message: Msg;
   mode: string;
-  mode_note?: string | null;
   is_emergency: boolean;
-}
-
-interface AgentsStatus {
-  mode: string;
-  groq_enabled: boolean;
-  note: string;
-  agents: { name: string; role: string }[];
 }
 
 const SUGGESTIONS = [
@@ -75,9 +67,6 @@ export default function AssistantPage() {
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [modeNote, setModeNote] = useState<string | null>(null);
-
-  const [status, setStatus] = useState<AgentsStatus | null>(null);
 
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -92,9 +81,6 @@ export default function AssistantPage() {
 
   useEffect(() => {
     loadConversations();
-    apiGet<AgentsStatus>("/api/ai/agents/status")
-      .then(setStatus)
-      .catch(() => undefined);
   }, [loadConversations]);
 
   useEffect(() => {
@@ -105,7 +91,6 @@ export default function AssistantPage() {
     setConvId(id);
     setLoadingConv(true);
     setError(null);
-    setModeNote(null);
     try {
       const data = await apiGet<{ messages: Msg[] }>(`/api/ai/conversations/${id}`);
       setMessages(data.messages);
@@ -121,7 +106,6 @@ export default function AssistantPage() {
     setConvId(null);
     setMessages([]);
     setError(null);
-    setModeNote(null);
   }
 
   async function removeConversation(id: string) {
@@ -139,7 +123,6 @@ export default function AssistantPage() {
     const q = (text ?? question).trim();
     if (!q || asking) return;
     setError(null);
-    setModeNote(null);
     setAsking(true);
     try {
       const res = await apiPost<AssistantResponse>("/api/ai/assistant", {
@@ -150,7 +133,6 @@ export default function AssistantPage() {
       });
       setMessages((m) => [...m, res.user_message, res.message]);
       setQuestion("");
-      setModeNote(res.mode_note || null);
       if (!convId) {
         setConvId(res.conversation_id);
         loadConversations();
@@ -214,25 +196,6 @@ export default function AssistantPage() {
             )}
           </Card>
 
-          {status && (
-            <Card title="How answers are produced">
-              <p className="text-[11px] leading-relaxed text-slate-600">{status.note}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <Badge tone={status.groq_enabled ? "teal" : "navy"}>{status.groq_enabled ? "Groq LLM enabled" : "Local retrieval mode"}</Badge>
-                <Badge tone="slate">Safety Agent active</Badge>
-              </div>
-              <details className="mt-2 text-[11px] text-slate-600">
-                <summary className="cursor-pointer font-medium text-teal-700">Agents in this workflow</summary>
-                <ul className="mt-1.5 space-y-1.5">
-                  {status.agents.map((a) => (
-                    <li key={a.name}>
-                      <span className="font-semibold text-navy-900">{a.name}:</span> {a.role}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </Card>
-          )}
         </div>
 
         <div className="order-1 min-w-0 lg:order-2 lg:col-span-3">
@@ -303,14 +266,6 @@ export default function AssistantPage() {
                                 </div>
                               </div>
                             )}
-                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                              {m.mode && <Badge tone={m.mode === "safety_escalation" ? "red" : "slate"}>{titleCase(m.mode)}</Badge>}
-                              {(m.safety_flags || []).map((f) => (
-                                <Badge key={f} tone="amber">
-                                  {titleCase(f)}
-                                </Badge>
-                              ))}
-                            </div>
                             {m.disclaimer && (
                               <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">{m.disclaimer}</p>
                             )}
@@ -339,11 +294,6 @@ export default function AssistantPage() {
 
             <div className="border-t border-slate-100 p-3 sm:p-4">
               {error && <Alert tone="error" className="mb-2">{error}</Alert>}
-              {modeNote && (
-                <Alert tone="info" className="mb-2">
-                  {modeNote}
-                </Alert>
-              )}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

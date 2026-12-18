@@ -512,7 +512,7 @@ function RecordsTab({
           <form onSubmit={upload} className="space-y-3">
             {upError && <Alert tone="error">{upError}</Alert>}
             {upNotice && <Alert tone="success">{upNotice}</Alert>}
-            <Field label="File" required hint="PDFs with a text layer extract best. Images require OCR, which may be unavailable.">
+            <Field label="File" required hint="PDF, JPG or PNG.">
               <input
                 type="file"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
@@ -1196,11 +1196,8 @@ function BriefTab({
             <div className="mt-4 space-y-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge tone={brief.mode === "groq" ? "violet" : "slate"}>
-                  {brief.mode === "groq" ? "AI-organized (Groq)" : "Structured summary (deterministic)"}
+                  {brief.mode === "groq" ? "AI-organized brief" : "Structured summary"}
                 </Badge>
-                {brief.mode !== "groq" && (
-                  <span className="text-[11px] text-slate-500">Generated from stored data without an external AI model.</span>
-                )}
                 {brief.safety_flags.map((f) => (
                   <Badge key={f} tone="amber">
                     {titleCase(f)}
@@ -1237,19 +1234,6 @@ function BriefTab({
                 </div>
               )}
               <Alert tone="info">{brief.disclaimer}</Alert>
-              {brief.agent_trace && brief.agent_trace.length > 0 && (
-                <details className="text-xs text-slate-600">
-                  <summary className="cursor-pointer font-medium text-navy-900">Agent trace</summary>
-                  <ul className="mt-1.5 space-y-1">
-                    {brief.agent_trace.map((t, i) => (
-                      <li key={i}>
-                        <span className="font-medium">{t.agent || "Agent"}</span>: {t.detail || ""}{" "}
-                        <span className="text-slate-400">({t.status || "ok"}{t.mode ? `, ${t.mode}` : ""})</span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
             </div>
           )}
         </Card>

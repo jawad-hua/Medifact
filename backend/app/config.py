@@ -95,7 +95,6 @@ class Settings:
         self.cors_origins = [o.strip() for o in origins.split(",") if o.strip()]
         self.max_upload_mb: int = _int("MAX_UPLOAD_MB", 15)
 
-        self.allow_dev_login: bool = _bool("ALLOW_DEV_LOGIN", not _ON_VERCEL)
         self.admin_api_key: str = os.getenv("ADMIN_API_KEY", "" if _ON_VERCEL else "dev-admin-key")
         self.rate_limit_enabled: bool = _bool("RATE_LIMIT_ENABLED", True)
         self.rate_limit_per_minute: int = _int("RATE_LIMIT_PER_MINUTE", 600)
@@ -109,9 +108,14 @@ class Settings:
             else:
                 redirect_uri = "http://localhost:8000/api/auth/google/callback"
         self.google_redirect_uri: str = redirect_uri
+        google_configured = bool(self.google_client_id and self.google_client_secret)
+        self.allow_dev_login: bool = _bool(
+            "ALLOW_DEV_LOGIN", (not _ON_VERCEL) or (not google_configured)
+        )
 
         self.groq_api_key: str = os.getenv("GROQ_API_KEY", "").strip()
-        self.groq_model: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+        self.groq_model: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+        self.groq_vision_model: str = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
         self.groq_timeout_seconds: int = _int("GROQ_TIMEOUT_SECONDS", 30)
 
         self.tesseract_cmd: str = os.getenv("TESSERACT_CMD", "").strip()

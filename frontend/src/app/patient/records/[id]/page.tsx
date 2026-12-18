@@ -348,7 +348,6 @@ export default function RecordDetailPage() {
   const verified = rec.processing_status === "verified" || rec.processing_status === "manual";
   const isReviewNeeded = rec.requires_review && rec.processing_status !== "uploaded";
   const showEditor = !verified || editMode;
-  const mode = rec.ai_analysis?.mode;
 
   const uncertaintyNote = (fields: string[]) =>
     fields.length > 0 ? (
@@ -452,8 +451,7 @@ export default function RecordDetailPage() {
           <div className="flex gap-2">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <strong>Awaiting your verification.</strong> The fields below are an extraction{" "}
-              {mode === "groq" ? "produced with the optional Groq model" : "produced by deterministic parsers"} — a proposal, not a medical
+              <strong>Awaiting your verification.</strong> The fields below were extracted automatically — a proposal, not a medical
               fact. Check each value against the original document, correct anything wrong, then confirm.
             </div>
           </div>
@@ -899,51 +897,31 @@ export default function RecordDetailPage() {
                 ))}
               </ul>
             )}
-            {rec.ocr_meta?.method && (
-              <p className="mt-3 text-[11px] text-slate-500">Extraction method: {rec.ocr_meta.method}</p>
-            )}
           </Card>
 
           {rec.ai_analysis && (
             <Card
               title={
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-teal-600" /> Analysis proposal
+                  <Sparkles className="h-3.5 w-3.5 text-teal-600" /> Extraction summary
                 </span>
               }
             >
               <div className="space-y-2 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge tone={rec.ai_analysis.mode === "groq" ? "violet" : "teal"}>
-                    {rec.ai_analysis.mode === "groq" ? "Groq model" : "Deterministic parser"}
+                    {rec.ai_analysis.mode === "groq" ? "AI-assisted extraction" : "Rule-based extraction"}
                   </Badge>
                   {rec.ai_analysis.detected_category && (
                     <Badge tone="navy">Detected: {CATEGORY_LABELS[rec.ai_analysis.detected_category] || rec.ai_analysis.detected_category}</Badge>
                   )}
                 </div>
-                {rec.ai_analysis.mode !== "groq" && (
-                  <p className="leading-relaxed text-slate-500">
-                    No AI key configured — fields were extracted with deterministic rules. This is not an LLM-generated result.
-                  </p>
-                )}
                 {rec.ai_analysis.warnings && rec.ai_analysis.warnings.length > 0 && (
                   <div>
                     <p className="mb-1 font-semibold text-amber-800">Review flags</p>
                     <ul className="list-disc space-y-0.5 pl-4 text-amber-800">
                       {rec.ai_analysis.warnings.map((w, i) => (
                         <li key={i}>{w}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {rec.ai_analysis.agent_trace && rec.ai_analysis.agent_trace.length > 0 && (
-                  <div className="border-t border-slate-100 pt-2">
-                    <p className="mb-1 font-semibold text-slate-600">Agent trace</p>
-                    <ul className="space-y-1 text-slate-500">
-                      {rec.ai_analysis.agent_trace.map((t, i) => (
-                        <li key={i}>
-                          <span className="font-medium text-navy-800">{t.agent}</span> ({t.mode}): {t.detail}
-                        </li>
                       ))}
                     </ul>
                   </div>

@@ -1,9 +1,9 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, FileUp, Info, ShieldCheck, Upload } from "lucide-react";
+import { ArrowLeft, FileUp, Info, ShieldCheck, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api, errMsg } from "@/lib/api";
 import { useFamily } from "@/lib/useFamily";
 import FamilySelect from "@/components/FamilySelect";
@@ -29,13 +29,6 @@ export default function UploadRecordPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<UploadResult | null>(null);
-  const [ocr, setOcr] = useState<{ tesseract_available?: boolean; pdf_text_supported?: boolean; note?: string } | null>(null);
-
-  useEffect(() => {
-    api<{ ocr: { tesseract_available?: boolean; pdf_text_supported?: boolean; note?: string } }>("/api/auth/config")
-      .then((c) => setOcr(c.ocr))
-      .catch(() => {});
-  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -70,7 +63,7 @@ export default function UploadRecordPage() {
       </div>
       <PageHeader
         title="Upload a medical document"
-        subtitle="Prescriptions, laboratory reports, radiology reports, discharge summaries or certificates. PDFs with a text layer work best."
+        subtitle="Add a prescription, laboratory report, radiology report, discharge summary or certificate. PDF, JPG or PNG."
       />
 
       <Alert tone="info" className="mb-5">
@@ -83,19 +76,6 @@ export default function UploadRecordPage() {
           </div>
         </div>
       </Alert>
-
-      {ocr && !ocr.tesseract_available && (
-        <Alert tone="warn" className="mb-5">
-          <div className="flex gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              Image OCR is currently unavailable on this server (Tesseract is not installed), so photos/scanned pages without a text
-              layer will be saved as <strong>awaiting manual entry</strong>. PDFs with a real text layer are still extracted
-              automatically. You can always enter details manually after uploading.
-            </div>
-          </div>
-        </Alert>
-      )}
 
       {error && (
         <Alert tone="error" className="mb-4">
@@ -172,9 +152,7 @@ export default function UploadRecordPage() {
 
             <div className="rounded-lg bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-600">
               <Info className="mr-1 inline h-3.5 w-3.5 text-navy-700" />
-              What happens next: text is extracted (PDF text layer, or OCR when available) → fields are proposed by the deterministic
-              parser or optional Groq model → you review, correct and verify on the record page. If no readable text is found, the record
-              is kept and you can enter the details manually.
+              We will read the document and prepare the details for your review. Nothing is saved as verified until you check and confirm it.
             </div>
           </div>
         </Card>

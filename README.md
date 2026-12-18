@@ -11,7 +11,7 @@ A free, open-source-friendly, two-sided healthcare platform for patients and doc
 - **Patient portal:** onboarding, family profiles (including minors with guardian consent), upload → extraction → human verification, manual records, prescriptions, medications and schedules/adherence, lab reports and trends, timeline, health activities, AI health assistant, doctor-access consent management, QR sharing, audit log, summary PDF, data export, account deletion.
 - **Doctor portal:** credential submission and verification workflow (admin-reviewed), verified-only patient access, patient workspace (records, documents, consultations, prescriptions, AI brief, summary PDF), appointment scheduling, patient invitations.
 - **Consent & sharing:** per-profile grants (`full_records` / `specific_records`), expiry, revocation, invitation codes, short-lived single-use QR tokens (hash stored, never medical data), and an audit trail of every access.
-- **AI with guardrails:** deterministic extraction and local retrieval always work; optional Groq enriches extraction/answers. AI never overwrites verified data, emergency messages are escalated without generation, and every assistant answer cites the patient's own records.
+- **AI with guardrails:** deterministic extraction and local retrieval always work; optional Groq enriches extraction/answers, and can read images or scanned PDFs directly with Groq vision when configured (Tesseract OCR remains the fallback). AI never overwrites verified data, emergency messages are escalated without generation, and every assistant answer cites the patient's own records.
 
 ## Repository layout
 
@@ -93,22 +93,25 @@ Public `/api` and `/api/*` requests are routed directly to FastAPI; every other 
    - `DATABASE_URL` - a managed PostgreSQL URL, for example `postgresql+psycopg://user:password@host:5432/medifact`
    - `SECRET_KEY` - a long random value
    - `ADMIN_API_KEY` - a strong admin key
-   - `ALLOW_DEV_LOGIN=false`
    - `FRONTEND_URL=https://medifact-amber.vercel.app`
    - `CORS_ORIGINS=https://medifact-amber.vercel.app`
    - `STORAGE_DIR=/tmp/medifact-storage`
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://medifact-amber.vercel.app/api/auth/google/callback` (optional, for Google sign-in)
    - `GROQ_API_KEY` (optional)
+   - `GROQ_MODEL=openai/gpt-oss-20b` and `GROQ_VISION_MODEL=qwen/qwen3.8-27b` (optional, override only if Groq changes model availability)
+   - `ALLOW_DEV_LOGIN=false` once Google OAuth is configured. If Google OAuth is omitted, email sign-in is enabled by default for demo use; set `ALLOW_DEV_LOGIN=false` only after Google sign-in works.
 3. Deploy.
 
 If `FRONTEND_URL`, `CORS_ORIGINS`, or `GOOGLE_REDIRECT_URI` are omitted on Vercel, they default to the production deployment URL above. Google sign-in also requires adding the exact redirect URI `https://medifact-amber.vercel.app/api/auth/google/callback` to the OAuth client in Google Cloud Console.
 
-> **Vercel storage note:** Vercel Functions only provide ephemeral local storage. On Vercel, if `DATABASE_URL` or `STORAGE_DIR` is omitted or relative, the backend falls back to `/tmp` so the service can start. SQLite (`backend/medifact.db`) and `STORAGE_DIR` do not persist across deployments or reliably across function instances. Use managed PostgreSQL for `DATABASE_URL`; uploaded documents require a persistent object-storage adapter, which is not included yet. `STORAGE_DIR=/tmp/medifact-storage` is suitable only for a demo. Tesseract OCR also requires a custom container image because the binary is not available in the default Python runtime.
+> **Vercel storage note:** Vercel Functions only provide ephemeral local storage. On Vercel, if `DATABASE_URL` or `STORAGE_DIR` is omitted or relative, the backend falls back to `/tmp` so the service can start. SQLite (`backend/medifact.db`) and `STORAGE_DIR` do not persist across deployments or reliably across function instances. Use managed PostgreSQL for `DATABASE_URL`; uploaded documents require a persistent object-storage adapter, which is not included yet. `STORAGE_DIR=/tmp/medifact-storage` is suitable only for a demo. Groq vision reads images/scanned PDFs when `GROQ_API_KEY` is set; local Tesseract fallback requires a custom container image because the binary is not available in the default Python runtime.
+
+> **Data note:** When `GROQ_API_KEY` is configured, extracted document text and rendered images/scanned PDF pages are sent to Groq for AI extraction; assistant questions and the minimum retrieved record context are also sent to Groq. Without a Groq key, processing stays local. Review Groq's data-handling terms before using it with real patient data.
 
 ## Tests & checks
 
 ```powershell
-# Backend (from repo root; ~90s)
+# Backend (from repo root; ~120s)
 python -m pytest backend/tests -q -p no:warnings
 
 # Frontend
@@ -136,9 +139,9 @@ Latest results: **57 backend tests passed**; frontend typecheck clean and produc
 
 ## Known limitations (honest)
 
-- **Image OCR** requires the Tesseract binary installed on the host; it is not installed in this environment, so scanned images are stored but cannot be text-extracted. PDFs with a text layer work via PyMuPDF.
+- **Image/scanned-PDF reading** uses Groq vision when `GROQ_API_KEY` is set. Without a Groq key, Tesseract must be installed on the host; it is not installed in this environment, so those uploads are stored for manual entry. PDFs with a text layer always work via PyMuPDF.
 - **PostgreSQL** is supported by the code and driver but the local environment uses SQLite.
-- **Google OAuth** and **Groq** are unconfigured locally; dev login and deterministic/local-retrieval AI mode are used instead. Google sign-in does not yet carry the `next` redirect parameter.
+- **Google OAuth** and **Groq** are unconfigured locally; dev login and deterministic/local-retrieval AI mode are used instead. Google sign-in does not yet carry the `next` redirect parameter. On Vercel without Google OAuth, email sign-in is enabled for demo access and must be replaced with Google OAuth before public production use.
 - **Not a medical device.** MediFact AI is a record-management and decision-support aid. It does not diagnose, prescribe, or replace professional medical advice.
 
 ---

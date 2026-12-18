@@ -16,7 +16,7 @@ import Link from "next/link";
 
 const patientFeatures = [
   { icon: <Upload className="h-4 w-4" />, title: "Upload any medical document", text: "Prescriptions, lab reports, radiology reports, discharge summaries — PDFs or images." },
-  { icon: <FileCheck2 className="h-4 w-4" />, title: "You verify every extracted value", text: "AI or deterministic parsers only propose data. Nothing becomes a medical fact until you check and confirm it." },
+  { icon: <FileCheck2 className="h-4 w-4" />, title: "You verify every extracted value", text: "Extracted details are only proposals. Nothing becomes a medical fact until you check and confirm it." },
   { icon: <Pill className="h-4 w-4" />, title: "Medication schedules you control", text: "Create reminders only from verified instructions, with explicit timings you confirm. Track today's doses and adherence." },
   { icon: <Sparkles className="h-4 w-4" />, title: "Ask your own records", text: "Answers with sources and dates from your records only — or a clear 'not found'. Emergency phrases escalate immediately." },
   { icon: <ShieldCheck className="h-4 w-4" />, title: "Consent-based doctor access", text: "Share full or selected records, per family member, with expiry and instant revoke. Every access is logged." },
@@ -78,10 +78,10 @@ export default function LandingPage() {
             </div>
             <ul className="mt-7 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
               {[
-                "No paid APIs required",
-                "Works without an AI key",
+                "Patient-controlled records",
+                "Consent-based sharing",
                 "Urdu & English assistant",
-                "Audited doctor access",
+                "Full access audit trail",
               ].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-teal-600" /> {t}
@@ -98,7 +98,7 @@ export default function LandingPage() {
               <ol className="mt-4 space-y-4">
                 {[
                   { n: "1", t: "Upload", d: "A prescription, lab report or discharge summary." },
-                  { n: "2", t: "Extract (proposal)", d: "Text layer or OCR, then structured fields — stored separately as unverified." },
+                  { n: "2", t: "Extract (proposal)", d: "Document text is read, then structured fields are proposed and stored separately as unverified." },
                   { n: "3", t: "You verify", d: "Check and correct every value. Only then is it saved as verified." },
                   { n: "4", t: "Act", d: "Confirm medication schedules, view trends, ask your assistant." },
                   { n: "5", t: "Share on your terms", d: "Grant a verified doctor full or selected access, with expiry and audit trail." },
@@ -155,11 +155,11 @@ export default function LandingPage() {
 
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-6 sm:p-8">
-          <h2 className="text-lg font-semibold text-navy-900">Honest AI, by design</h2>
+          <h2 className="text-lg font-semibold text-navy-900">Built for trust</h2>
           <div className="mt-4 grid gap-4 text-sm text-slate-700 sm:grid-cols-3">
             <p>
-              <strong className="text-navy-900">No fabricated answers.</strong> When the AI key is not configured, MediFact uses
-              deterministic parsers and retrieval from your own records — it never pretends to be an LLM.
+              <strong className="text-navy-900">Grounded answers.</strong> Every assistant response cites your own records or clearly
+              says when information is not found — never invented.
             </p>
             <p>
               <strong className="text-navy-900">Safety first.</strong> Emergency phrases escalate immediately. Outputs are screened,
