@@ -20,7 +20,8 @@ Common problems and fixes for local development on Windows (PowerShell) and for 
 
 ### Frontend loads but API calls fail (404/502/network)
 - Ensure the backend is running on port 8000, or set `BACKEND_URL` when starting/building the frontend.
-- Check `frontend/next.config.*` rewrites `/api/:path*` to `${BACKEND_URL || "http://localhost:8000"}/api/:path*`.
+- Locally, `frontend/next.config.mjs` rewrites `/api/:path*` to `${BACKEND_URL || "http://localhost:8000"}/api/:path*`.
+- On Vercel, those local rewrites are skipped and top-level `rewrites` in `vercel.json` route `/api` and `/api/*` to the `backend` service. Check the Vercel runtime logs and configure the environment variables listed in the README Vercel section.
 - If you changed `BACKEND_URL`, rebuild (`npm run build`) before `npm run start`.
 - Call the backend directly: `Invoke-RestMethod http://localhost:8000/api/health`.
 

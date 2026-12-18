@@ -77,6 +77,30 @@ Backend settings are read from `backend/.env` (see `backend/.env.example`): `DAT
 
 > **Production note:** change `SECRET_KEY` and `ADMIN_API_KEY`, set `ALLOW_DEV_LOGIN=false`, serve over HTTPS, and use a real database. The defaults are for local development only.
 
+## Deploy on Vercel
+
+The repository includes `vercel.json` for [Vercel Services](https://vercel.com/docs/services). It deploys two services in one project:
+
+- `backend/` as FastAPI (`app.main:app`)
+- `frontend/` as Next.js
+
+Public `/api` and `/api/*` requests are routed directly to FastAPI; every other request goes to Next.js. The browser calls the API on the same origin, so no frontend-to-backend service binding is required.
+
+1. Import the repository at [vercel.com/new](https://vercel.com/new) and keep the project root at the repository root.
+2. Add the backend environment variables in **Project Settings -> Environment Variables**:
+   - `DATABASE_URL` - a managed PostgreSQL URL, for example `postgresql+psycopg://user:password@host:5432/medifact`
+   - `SECRET_KEY` - a long random value
+   - `ADMIN_API_KEY` - a strong admin key
+   - `ALLOW_DEV_LOGIN=false`
+   - `FRONTEND_URL=https://<your-project>.vercel.app`
+   - `CORS_ORIGINS=https://<your-project>.vercel.app`
+   - `STORAGE_DIR=/tmp/medifact-storage`
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://<your-project>.vercel.app/api/auth/google/callback` (optional, for Google sign-in)
+   - `GROQ_API_KEY` (optional)
+3. Deploy.
+
+> **Vercel storage note:** Vercel Functions only provide ephemeral local storage. SQLite (`backend/medifact.db`) and `STORAGE_DIR` do not persist across deployments or reliably across function instances. Use managed PostgreSQL for `DATABASE_URL`; uploaded documents require a persistent object-storage adapter, which is not included yet. `STORAGE_DIR=/tmp/medifact-storage` is suitable only for a demo. Tesseract OCR also requires a custom container image because the binary is not available in the default Python runtime.
+
 ## Tests & checks
 
 ```powershell
