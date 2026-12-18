@@ -1,0 +1,95 @@
+# Development Log
+
+Chronological record of how MediFact AI was built, including decisions, bugs found, and verification results. Latest entries first.
+
+## 2026-12-18 — Responsive/mobile audit and QR endpoint fix
+
+- Audited all patient, doctor, admin, login, and QR pages for laptop and mobile layout risks: fixed-width elements, multi-column grids, grid min-content blow-out around tables/charts, overflow wrappers, touch targets, and modal/drawer behavior.
+- **Portal/sidebar (`components/Portal.tsx`):** profile card now links to `/patient/settings` or `/doctor/profile` and shows patient/doctor code (verification badge on doctor); mobile drawer locks body scroll, closes on Escape and on nav/profile click, has `role="dialog"`/`aria-modal`/`aria-controls`/`aria-expanded` and `aria-current` on active nav, closes over a backdrop, is `w-64 max-w-[85vw]`, uses safe-area bottom padding, and the header tagline shortens on mobile.
+- **Modal (`components/ui.tsx`):** locks body scroll while open, closes on Escape and backdrop click, caps height with `100dvh` (mobile) / `100dvh-4rem` (sm+), keeps header/footer fixed and the body scrollable, and adds dialog ARIA labels via `useId()`.
+- **Assistant (`patient/assistant`):** chat appears before conversations on mobile, bounded chat/message heights with `dvh`/`vh` limits, wrapping message bubbles and source chips, `min-w-0` columns, non-shrinking Ask button.
+- **Overflow fixes:** `Card`/`StatCard` and multi-column grid children on labs, activities, settings, doctor workspace, appointments, invitations, prescriptions, assistant, and record detail now use `min-w-0` so wide tables/charts scroll inside their `overflow-x-auto` wrappers instead of widening the page. `table.data-table` has `min-width: 560px`; all tables sit in horizontal scroll wrappers. Global CSS adds 16px mobile input/select/textarea font size (prevents iOS zoom), `text-size-adjust`, tap-highlight cleanup, and thin scrollbars.
+- **Doctor prescriptions (`doctor/prescriptions`):** on mobile, selecting a prescription moves its detail panel above the list and scrolls it into view; desktop keeps list-left/detail-right.
+- **QR redeem fix (`access/qr`):** corrected the redeem API call from `/api/doctor/qr/redeem` to the mounted route `/api/access/qr/redeem` (`access.doctor_router`, prefix `/api/access`).
+- **Verification after changes:** `npx tsc --noEmit` clean; `npm run build` compiled successfully in 27.6s, 30/30 static pages generated; smoke recheck — 26 sampled page routes 200, `/api/health` and `/api/auth/config` via proxy 200, `POST /api/access/qr/redeem` unauthenticated 401 (mounted) vs old `/api/doctor/qr/redeem` 404, ports 3000/8000 closed afterward. No browser automation/real-device layout test was available.
+
+## 2026-12-18 — Phase 3: Documentation
+
+- Audited actual backend configuration, routes, models, and tests to write documentation from verified facts rather than assumptions.
+- Added root `README.md` plus ten documents in `docs/`:
+  `README.md` (index), `PROJECT_ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `API_DOCUMENTATION.md`, `SECURITY.md`, `AI_SAFETY.md`, `DEVELOPMENT_LOG.md`, `TESTING_REPORT.md`, `PROJECT_STATE.md`, `TROUBLESHOOTING.md`.
+- `DATABASE_SCHEMA.md` documents all 29 tables, constraints, indexes, and delete behavior.
+- `API_DOCUMENTATION.md` lists all mounted endpoints grouped by router (auth, patient, medications, doctor-access sharing/QR, doctor, AI, admin) with auth requirements and status-code conventions.
+- Updated `report.md` to mark Phase 2 and Phase 3 complete with known limitations.
+- Reran the full backend suite after changes: `python -m pytest backend/tests -q -p no:warnings` → `57 passed in 145.02s` (no regressions; earlier Phase 1 run was `87.63s`).
+
+## 2026-12-17 — Phase 2: Frontend
+
+### Completed pages and components
+
+- **Shared:** `lib/doctorTypes.ts` (doctor page interfaces), `components/ConsultationCard.tsx` (finalize consultation, add note, `canEdit` prop, patient link).
+- **Doctor portal:**
+  - `doctor/overview` — locked state for unverified doctors, stat cards, pending follow-ups, appointments, recent consultations/prescriptions, recently accessed patients, notifications.
+  - `doctor/profile` — onboarding form with client validation, verification status/history, verified-change warning, `/me` refresh.
+  - `doctor/patients` — searchable patient cards with scope, expiry, and consultation counts.
+  - `doctor/patients/[id]` — largest page: Suspense wrapper, workspace keyed by patient+profile; tabs for Overview, Records & documents (detail modal, document download, doctor document upload), Consultations (create with diagnoses rows, shared card), Prescriptions & drafting (create draft, own-prescription lookup, PDF/revise links), AI brief & summary PDF (full-scope only); handles permission-revoked/error states.
+  - `doctor/consultations` — own consultations with search/status filters.
+  - `doctor/prescriptions` — `?id=` detail with Suspense; draft edit, sign card requiring conference checkbox + signature name matching registered name, signed/revised read-only view with PDF, revise flow that navigates to the new draft version.
+  - `doctor/invitations` — create invitation (email, patient name, note), success panel with code/copy, invitation status list.
+  - `doctor/appointments` — schedule by patient code or email (+ optional family profile), future-date validation, Confirm/Complete/Cancel actions.
+- **QR redemption:** `access/qr` wraps itself in `PortalLayout role="doctor"` + Suspense; explicit Redeem button (no auto-redeem, avoiding consuming single-use tokens twice); success card with patient link; manual token paste fallback.
+- **Admin:** standalone `admin` page (no portal layout) with in-memory admin key password field, default `pending` filter, doctor detail cards, Approve/Reject modal requiring notes on rejection, calls admin API with `X-Admin-Key`.
+- **Auth UX fix:** `PortalLayout` appends `next=<pathname+search>` on 401 redirects (except on `/login`); `login/page.tsx` added `safeNext(raw, role)` with an allowlist (`/patient*` for patients; `/doctor*`, `/access/qr*` for doctors) and applies it to already-signed-in and dev-login redirects. Google OAuth callback does not carry `next` (documented limitation).
+
+### Verification
+
+- `npx tsc --noEmit` — passed, no errors.
+- `npm run build` — compiled successfully in 30.3s; 30 static pages generated including all new routes and dynamic `/doctor/patients/[id]`.
+- HTTP smoke test with backend `uvicorn` on 8000 and `next start` on 3000:
+  - all 27 tested routes returned HTTP 200 (`/`, `/login`, `/admin`, `/access/qr?token=demo`, all doctor and patient pages, dynamic patient/record routes),
+  - `/api/health` via the Next.js proxy → 200,
+  - `/api/auth/config` → 200 (`dev_login_enabled:true`, `google_oauth_enabled:false`, `groq_enabled:false`, `ai_mode:local_retrieval`),
+  - `/api/auth/me` unauthenticated → 401,
+  - `/api/admin/doctors` with wrong key → 401.
+- Servers stopped; ports 3000/8000 confirmed closed.
+- Not done: interactive browser E2E (no browser automation tooling available in the environment).
+
+### Notes
+
+- Checked the previously reported stray `{}` in `patient/onboarding/page.tsx`; grep found none and both typecheck and production build passed — treated as non-issue.
+- Some unused imports may remain in pages; they are not errors under current TS config and do not affect the build.
+
+## 2026-12-16 — Phase 1: Backend
+
+### Delivered
+
+- FastAPI + SQLAlchemy + Pydantic backend, SQLite default (PostgreSQL optional), 29 tables.
+- Auth: env-gated dev login + Google OAuth, patient/doctor roles, httpOnly session cookie + bearer JWT, admin `X-Admin-Key`.
+- Patient: onboarding, profile editing, family profiles (minors + guardian consent), dashboard, timeline, search/filter, manual records, upload → extraction → verification, document download/delete, prescriptions, labs/trends, activities, notifications, summary PDF, JSON export, account deletion.
+- Prescriptions: doctor draft → edit → sign (signature must match doctor name) → signed MedicalRecord; revisions create a new version and mark the old one `revised`; PDF generation.
+- Medications: from verified prescriptions with explicit schedule/confirmation, today's schedule, adherence tracking, status changes, adherence percentages.
+- Doctor: onboarding, credential verification (pending lockout, reject/resubmit, reverify on edit), verification history, patients, records/labs/timeline/document download, consultations, notes, diagnoses → conditions, prescriptions, AI brief, appointments, notifications, invitations.
+- Consent: per-profile grants (`full_records` / `specific_records`), expiry, revocation, audit log, invitations, QR sharing (random token, hashed at rest, expiry, max uses, verified-doctor redemption), unverified doctors blocked, cross-user isolation.
+- AI: emergency triage (English + Urdu) with no generation, RAG over the owner's own data with citations, unverified extractions never treated as facts, doctor brief only under full consent, metadata-only `agent_runs`.
+- OCR: PDF text layer via PyMuPDF; Tesseract when installed (not installed here → honest `ocr_unavailable`).
+
+### Bugs found and fixed during Phase 1 testing
+
+- Profile creation rolled back on dev-login / Google callback (added commit).
+- Access-denied audit rows lost on rollback; `add_client_context` key mismatch.
+- Prescription revision chain allowed reviving an old version (now 409 when a child draft exists).
+- `view_profile` audit not committed in doctor overview.
+- QR redeem route not mounted.
+- Assistant intent routing (emergency terms, "doctor" stopword, last-lab/history/summary queries, unverified-prescription note, record keyword search).
+- Prescription extraction ignored advice/notes lines.
+- JSON export crashed on datetime values (now encoded).
+- Emergency response missing `mode_note` / `intent`.
+
+### Verification
+
+```
+python -m pytest backend/tests -q -p no:warnings
+57 passed in 87.63s
+```
+
+Files: `test_foundation.py` (10), `test_records_ai.py` (10), `test_medications.py` (8), `test_doctor_sharing.py` (7), `test_units.py` (25), `test_ai_assistant.py` (5), `test_account_pdf.py` (5).
