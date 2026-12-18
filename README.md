@@ -79,6 +79,8 @@ Backend settings are read from `backend/.env` (see `backend/.env.example`): `DAT
 
 ## Deploy on Vercel
 
+Live deployment: <https://medifact-amber.vercel.app>
+
 The repository includes `vercel.json` for [Vercel Services](https://vercel.com/docs/services). It deploys two services in one project:
 
 - `backend/` as FastAPI (`app.main:app`)
@@ -92,14 +94,16 @@ Public `/api` and `/api/*` requests are routed directly to FastAPI; every other 
    - `SECRET_KEY` - a long random value
    - `ADMIN_API_KEY` - a strong admin key
    - `ALLOW_DEV_LOGIN=false`
-   - `FRONTEND_URL=https://<your-project>.vercel.app`
-   - `CORS_ORIGINS=https://<your-project>.vercel.app`
+   - `FRONTEND_URL=https://medifact-amber.vercel.app`
+   - `CORS_ORIGINS=https://medifact-amber.vercel.app`
    - `STORAGE_DIR=/tmp/medifact-storage`
-   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://<your-project>.vercel.app/api/auth/google/callback` (optional, for Google sign-in)
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://medifact-amber.vercel.app/api/auth/google/callback` (optional, for Google sign-in)
    - `GROQ_API_KEY` (optional)
 3. Deploy.
 
-> **Vercel storage note:** Vercel Functions only provide ephemeral local storage. SQLite (`backend/medifact.db`) and `STORAGE_DIR` do not persist across deployments or reliably across function instances. Use managed PostgreSQL for `DATABASE_URL`; uploaded documents require a persistent object-storage adapter, which is not included yet. `STORAGE_DIR=/tmp/medifact-storage` is suitable only for a demo. Tesseract OCR also requires a custom container image because the binary is not available in the default Python runtime.
+If `FRONTEND_URL`, `CORS_ORIGINS`, or `GOOGLE_REDIRECT_URI` are omitted on Vercel, they default to the production deployment URL above. Google sign-in also requires adding the exact redirect URI `https://medifact-amber.vercel.app/api/auth/google/callback` to the OAuth client in Google Cloud Console.
+
+> **Vercel storage note:** Vercel Functions only provide ephemeral local storage. On Vercel, if `DATABASE_URL` or `STORAGE_DIR` is omitted or relative, the backend falls back to `/tmp` so the service can start. SQLite (`backend/medifact.db`) and `STORAGE_DIR` do not persist across deployments or reliably across function instances. Use managed PostgreSQL for `DATABASE_URL`; uploaded documents require a persistent object-storage adapter, which is not included yet. `STORAGE_DIR=/tmp/medifact-storage` is suitable only for a demo. Tesseract OCR also requires a custom container image because the binary is not available in the default Python runtime.
 
 ## Tests & checks
 
