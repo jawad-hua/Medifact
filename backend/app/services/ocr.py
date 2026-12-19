@@ -37,7 +37,7 @@ def ocr_engine_available() -> bool:
     return tesseract_command() is not None
 
 
-def preprocessing_available() -> bool:
+def opencv_available() -> bool:
     try:
         import cv2  # noqa: F401
         import numpy  # noqa: F401
@@ -45,6 +45,20 @@ def preprocessing_available() -> bool:
         return True
     except Exception:
         return False
+
+
+def preprocessing_available() -> bool:
+    """Image preprocessing is always available: OpenCV when installed, Pillow fallback otherwise."""
+    try:
+        from PIL import Image  # noqa: F401
+
+        return True
+    except Exception:
+        return opencv_available()
+
+
+def preprocessing_engine() -> str:
+    return "opencv" if opencv_available() else "pillow_fallback"
 
 
 def groq_vision_available() -> bool:
@@ -110,18 +124,94 @@ def _ocr_with_confidence(image) -> tuple[str, Optional[float]]:
     return text, confidence
 
 
-def preprocess_image_for_ocr(image) -> tuple[object, list[str]]:
-    """OpenCV preprocessing: grayscale, resize, denoise, deskew, adaptive threshold.
+def _estimate_skew_pillow(gray) -> float:
+    """Lightweight deskew angle estimate using row-projection variance with Pillow only."""
+    try:
+        from PIL import Image, ImageOps
 
-    Returns (PIL image, list of applied steps). Falls back to the original image
-    if OpenCV is unavailable or processing fails.
+        small = ImageOps.grayscale(gray)
+        small.thumbnail((320, 320))
+        best_angle = 0.0
+        best_score = -1.0
+        for angle in range(-6, 7, 2):
+            rot = small.rotate(angle, resample=Image.BILINEAR, fillcolor=255) if angle else small
+            # Collapse horizontally: each row mean gives darkness profile.
+            profile = list(rot.resize((1, max(1, rot.height)), Image.BOX).getdata())
+            n = len(profile)
+            if not n:
+                continue
+            mean = sum(profile) / n
+            score = sum((p - mean) ** 2 for p in profile) / n
+            if score > best_score:
+                best_score = score
+                best_angle = float(angle)
+        return best_angle
+    except Exception:
+        return 0.0
+
+
+def _preprocess_with_pillow(image) -> tuple[object, list[str]]:
+    """Pillow-based fallback for the same preprocessing steps when OpenCV is not installed.
+
+    This keeps the Vercel serverless bundle small while still providing grayscale,
+    resize, denoise, deskew and thresholding. OpenCV is used automatically when available.
+    """
+    steps: list[str] = []
+    try:
+        from PIL import Image, ImageFilter, ImageOps
+
+        gray = ImageOps.grayscale(image.convert("RGB"))
+        steps.append("grayscale")
+
+        w, h = gray.size
+        max_dim = 2600
+        if w < 1500:
+            scale = 1500.0 / max(1, w)
+            new_size = (int(w * scale), int(h * scale))
+            if max(new_size) <= max_dim:
+                gray = gray.resize(new_size, Image.LANCZOS)
+                steps.append("resize")
+        elif max(w, h) > max_dim:
+            scale = max_dim / float(max(w, h))
+            gray = gray.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+            steps.append("resize")
+
+        gray = gray.filter(ImageFilter.MedianFilter(3))
+        steps.append("denoise_pillow")
+
+        angle = _estimate_skew_pillow(gray)
+        if abs(angle) >= 1.0:
+            gray = gray.rotate(angle, resample=Image.BICUBIC, expand=False, fillcolor=255)
+            steps.append("deskew")
+
+        gray = ImageOps.autocontrast(gray)
+        hist = gray.histogram()
+        total = sum(hist) or 1
+        mean_lum = sum(i * c for i, c in enumerate(hist)) / total
+        threshold = min(210, max(70, mean_lum * 0.92))
+        processed = gray.point(lambda p: 255 if p > threshold else 0)
+        steps.append("adaptive_threshold_pillow")
+        return processed, steps
+    except Exception:
+        return image, steps
+
+
+def preprocess_image_for_ocr(image) -> tuple[object, list[str]]:
+    """Image preprocessing: grayscale, resize, denoise, deskew, adaptive threshold.
+
+    Uses OpenCV when installed (full fastNlMeansDenoising / minAreaRect deskew /
+    Gaussian adaptive threshold) and automatically falls back to a Pillow-only
+    implementation so serverless deployments without OpenCV keep the feature.
     """
     steps: list[str] = []
     try:
         import cv2
         import numpy as np
         from PIL import Image
+    except Exception:
+        return _preprocess_with_pillow(image)
 
+    try:
         rgb = image.convert("RGB") if image.mode != "RGB" else image
         arr = np.array(rgb)
         gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
@@ -186,7 +276,7 @@ def preprocess_image_for_ocr(image) -> tuple[object, list[str]]:
 
         return Image.fromarray(processed), steps
     except Exception:
-        return image, steps
+        return _preprocess_with_pillow(image)
 
 
 def _jpeg_bytes(image) -> bytes:
@@ -464,13 +554,15 @@ def ocr_status() -> dict:
         "groq_vision_available": ai_providers.ai_available(),
         "gemini_vision_available": ai_providers.gemini_configured() or ai_providers.groq_configured() or ai_providers.mock_enabled(),
         "tesseract_available": ocr_engine_available(),
-        "opencv_preprocessing_available": preprocessing_available(),
+        "opencv_preprocessing_available": opencv_available(),
+        "pillow_preprocessing_fallback_available": True,
+        "preprocessing_engine": preprocessing_engine(),
         "dual_ocr_verification": True,
         "min_confidence_threshold": settings.ocr_min_confidence,
         "vision_fallback_enabled": ai_providers.ai_available(),
         "ai_provider_mode": status["ai_mode"],
         "pdf_text_supported": True,
-        "note": "PDF text layers are read locally. Images and scanned PDFs use OpenCV preprocessing + dual Tesseract OCR "
-                "(when installed), with Groq/Gemini vision fallback when OCR confidence is below "
+        "note": "PDF text layers are read locally. Images and scanned PDFs use image preprocessing (OpenCV when installed, "
+                "Pillow fallback otherwise) + dual Tesseract OCR (when installed), with Groq/Gemini vision fallback when OCR confidence is below "
                 f"{int(settings.ocr_min_confidence * 100)}% or text is insufficient.",
     }

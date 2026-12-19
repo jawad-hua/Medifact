@@ -14,8 +14,9 @@ groq>=0.9
 psycopg[binary]>=3.1
 alembic>=1.13
 pytesseract>=0.3.10
-opencv-python-headless>=4.8
-numpy>=1.26
+# Image preprocessing uses OpenCV when installed and a lightweight Pillow fallback otherwise.
+# Install backend/requirements-ocr.txt locally for the full OpenCV pipeline; keep it out of
+# the base requirements so serverless bundles stay within the 500 MB function limit.
 cryptography>=42.0
 arabic-reshaper>=3.0
 python-bidi>=0.4

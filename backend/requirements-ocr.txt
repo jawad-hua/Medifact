@@ -1,0 +1,7 @@
+# Optional local OCR enhancement dependencies.
+# Install with: pip install -r requirements-ocr.txt
+# These are NOT installed on Vercel by default to keep the serverless bundle under 500 MB.
+# Without them, services/ocr.py automatically uses its Pillow preprocessing fallback.
+-r requirements.txt
+opencv-python-headless>=4.8
+numpy>=1.26

@@ -132,7 +132,7 @@ Common problems and fixes for local development on Windows (PowerShell) and for 
 ## Enhancement feature notes
 
 ### OCR / OpenCV / Tesseract / vision fallback
-- Install `opencv-python-headless` (in `requirements.txt`) for preprocessing. If Tesseract is not on PATH, set `TESSERACT_CMD`; otherwise configured Groq/Gemini vision models perform fallback transcription.
+- OpenCV preprocessing is optional: install it locally with `pip install -r backend/requirements-ocr.txt` (`opencv-python-headless` + `numpy`). It is deliberately not in base `requirements.txt` because those packages push Vercel serverless bundles over the 500 MB function limit (527 MB observed). Without OpenCV, `services/ocr.py` automatically uses a Pillow preprocessing fallback (grayscale, resize, denoise, deskew estimate, threshold) so the feature still works on Vercel. If Tesseract is not on PATH, set `TESSERACT_CMD`; otherwise configured Groq/Gemini vision models perform fallback transcription.
 - Vision fallback runs when OCR confidence is below `OCR_MIN_CONFIDENCE` (default 0.55) or extracted text is shorter than `OCR_MIN_TEXT_CHARS` (default 20). If no provider is configured, uploads are stored and clearly flagged for manual entry.
 
 ### AI providers / MockLLM

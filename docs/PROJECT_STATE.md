@@ -113,3 +113,4 @@ All 25 requested additional capabilities are implemented end-to-end and integrat
 - Live Groq/Gemini keys and Tesseract binary are not present in this environment; OCR dual verification/vision fallback and provider failover are verified with simulated provider outputs in tests, while deterministic mode is live.
 - Urdu PDF uses font discovery on the host (Arial/Tahoma/Noto/DejaVu) with a built-in shaping fallback; a host with no Arabic-capable font would need `URDU_FONT_PATH` set.
 - No real-browser E2E automation (Playwright) yet; production build + route coverage + backend E2E workflow are automated.
+- OpenCV (`opencv-python-headless` + `numpy`) is an optional local dependency (`backend/requirements-ocr.txt`) because including it in the Vercel serverless bundle exceeded the 500 MB function limit. On Vercel the same preprocessing pipeline runs through the built-in Pillow fallback (and vision fallback handles OCR when Tesseract is unavailable).

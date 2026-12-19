@@ -161,7 +161,7 @@ Latest results: **90 backend tests passed** (including 29 enhancement tests, 4 f
 
 ## Known limitations (honest)
 
-- **Image/scanned-PDF reading:** local Tesseract must be installed on the host for dual OCR; when unavailable, configured vision models (Groq/Gemini) read images/scanned PDFs, or the upload is stored for manual entry. PDF text layers always work via PyMuPDF. OpenCV preprocessing requires `opencv-python-headless` (included in `requirements.txt`).
+- **Image/scanned-PDF reading:** local Tesseract must be installed on the host for dual OCR; when unavailable, configured vision models (Groq/Gemini) read images/scanned PDFs, or the upload is stored for manual entry. PDF text layers always work via PyMuPDF. Image preprocessing uses OpenCV when installed (`pip install -r backend/requirements-ocr.txt`) and automatically falls back to a lightweight Pillow implementation otherwise; OpenCV is kept out of the base `requirements.txt` to stay within Vercel's 500 MB serverless bundle limit.
 - **Urdu PDF shaping:** uses `arabic-reshaper`/`python-bidi` when installed, with a built-in Unicode presentation-forms fallback and a discovered Arabic-capable TTF font (Arial/Tahoma/Noto/DejaVu). If no suitable font exists on the host, Urdu text may not render correctly.
 - **Migrations:** additive schema migrations run idempotently at startup via `app/migrations.py`; Alembic versions are not checked in yet.
 - **PostgreSQL:** supported by the code and driver but the local environment uses SQLite.

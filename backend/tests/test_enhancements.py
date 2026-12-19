@@ -109,7 +109,16 @@ def test_ocr_preprocessing_dual_verification_and_vision_fallback(tmp_path, monke
     processed, steps = ocr.preprocess_image_for_ocr(img)
     assert processed is not None
     assert "grayscale" in steps
-    assert "adaptive_threshold" in steps or "threshold_fallback" in steps
+    assert "adaptive_threshold" in steps or "threshold_fallback" in steps or "adaptive_threshold_pillow" in steps
+
+    # Production-safe Pillow fallback works without OpenCV (keeps serverless bundle small).
+    fallback_img, fallback_steps = ocr._preprocess_with_pillow(img)
+    assert fallback_img is not None
+    assert "grayscale" in fallback_steps
+    assert "denoise_pillow" in fallback_steps
+    assert "adaptive_threshold_pillow" in fallback_steps
+    assert ocr.preprocessing_available() is True
+    assert ocr.preprocessing_engine() in ("opencv", "pillow_fallback")
 
     # dual OCR selects the higher confidence result and reports agreement
     calls = {"n": 0}
