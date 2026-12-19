@@ -1,9 +1,13 @@
 import calendar
 import hashlib
+import io
 import uuid
+import zipfile
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional
 from xml.sax.saxutils import escape as _xml_escape
+
+import json
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.encoders import jsonable_encoder
@@ -43,19 +47,22 @@ from ..schemas import (
     InvitationRespondRequest,
     ManualRecordRequest,
     PatientOnboardingRequest,
+    PatientPreferencesUpdate,
     PatientProfileUpdate,
     RecordUpdateRequest,
     RecordVerifyRequest,
 )
 from ..security import iso, require_patient
-from ..services.agents import run_document_pipeline
+from ..services.agents import build_context_items, run_document_pipeline
 from ..services.audit import log_audit, notify
 from ..services.codes import generate_member_code, generate_prescription_code, generate_record_code
-from ..services.extractors import normalize_test_name, parse_date_flexible
+from ..services.extractors import compute_range_status, normalize_test_name, parse_date_flexible
+from ..services.lab_explanations import get_lab_explanation
 from ..services.medications import build_today_schedule, medication_dict, today_iso
 from ..services.ocr import extract_text_from_file
 from ..services.patient_data import collect_patient_context, family_filter, get_owned_family
 from ..services.pdf import DEFAULT_SECTIONS, build_summary_pdf
+from ..services.retrieval import retrieve_medical, sync_patient_chunks, sync_record_chunks
 from ..services.storage import read_upload, safe_filename, storage
 from .auth_helpers import patient_profile_dict
 
@@ -120,8 +127,48 @@ def _owned_record(db: Session, user: User, record_id: str) -> MedicalRecord:
 def _doc_dict(d: MedicalDocument) -> dict:
     return {
         "id": d.id, "filename_original": d.filename_original, "mime_type": d.mime_type,
-        "size_bytes": d.size_bytes, "page_count": d.page_count, "created_at": iso(d.created_at),
+        "size_bytes": d.size_bytes, "page_count": d.page_count,
+        "ocr_confidence": d.ocr_confidence, "sha256": d.sha256, "created_at": iso(d.created_at),
     }
+
+
+def _find_duplicate_document(db: Session, user: User, sha256: str, family_profile_id: Optional[str]):
+    q = db.query(MedicalDocument).join(MedicalRecord, MedicalRecord.id == MedicalDocument.record_id).filter(
+        MedicalRecord.owner_user_id == user.id,
+        MedicalRecord.is_deleted.is_(False),
+        MedicalDocument.sha256 == sha256,
+    )
+    if family_profile_id:
+        q = q.filter(MedicalRecord.family_profile_id == family_profile_id)
+    else:
+        q = q.filter(MedicalRecord.family_profile_id.is_(None))
+    return q.first()
+
+
+def _sync_patient_chunks(db: Session, user: User, family_profile_id: Optional[str]) -> None:
+    try:
+        db.flush()
+        ctx = collect_patient_context(db, user.id, family_profile_id)
+        items = build_context_items(ctx)
+        sync_patient_chunks(db, user.id, family_profile_id, items)
+    except Exception:
+        # Retrieval indexing must never block saving verified records.
+        pass
+
+
+def _sanitize_ocr_meta(meta: Optional[dict]) -> Optional[dict]:
+    if not isinstance(meta, dict):
+        return meta
+    clean = dict(meta)
+    dual = clean.get("dual_ocr")
+    if isinstance(dual, dict):
+        clean["dual_ocr"] = {
+            k: v for k, v in dual.items() if k not in ("original", "processed")
+        } | {
+            "original_confidence": (dual.get("original") or {}).get("confidence") if isinstance(dual.get("original"), dict) else dual.get("original_confidence"),
+            "processed_confidence": (dual.get("processed") or {}).get("confidence") if isinstance(dual.get("processed"), dict) else dual.get("processed_confidence"),
+        }
+    return clean
 
 
 def prescription_dict(p: Prescription) -> dict:
@@ -139,6 +186,7 @@ def prescription_dict(p: Prescription) -> dict:
                 "id": i.id, "medicine_name": i.medicine_name, "strength": i.strength, "dose": i.dose,
                 "frequency": i.frequency, "duration": i.duration, "route": i.route,
                 "special_instructions": i.special_instructions, "uncertain_fields": i.uncertain_fields or [],
+                "field_confidence": i.field_confidence, "source_text": i.source_text,
                 "verified": i.verified, "sort_order": i.sort_order,
             }
             for i in p.items
@@ -156,7 +204,8 @@ def lab_report_dict(db: Session, lab: LaboratoryReport) -> dict:
             {
                 "id": r.id, "test_name": r.test_name, "test_name_normalized": r.test_name_normalized,
                 "result_value": r.result_value, "unit": r.unit, "reference_range": r.reference_range,
-                "abnormal_flag": r.abnormal_flag, "uncertain": r.uncertain, "source_text": r.source_text,
+                "abnormal_flag": r.abnormal_flag, "range_status": r.range_status,
+                "uncertain": r.uncertain, "source_text": r.source_text,
             }
             for r in results
         ],
@@ -400,6 +449,31 @@ def dashboard(user: User = Depends(require_patient), db: Session = Depends(get_d
 
 
 # ------------------------------------------------------------------ records: upload / manual / list
+@router.post("/records/check-duplicate")
+async def check_duplicate_document(
+    file: UploadFile = File(...),
+    family_profile_id: Optional[str] = Form(None),
+    user: User = Depends(require_patient),
+    db: Session = Depends(get_db),
+):
+    _check_family(db, user, family_profile_id)
+    data, _mime = await read_upload(file)
+    digest = hashlib.sha256(data).hexdigest()
+    existing = _find_duplicate_document(db, user, digest, family_profile_id)
+    if not existing:
+        return {"is_duplicate": False, "sha256": digest, "existing": None}
+    rec = db.get(MedicalRecord, existing.record_id)
+    return {
+        "is_duplicate": True, "sha256": digest,
+        "existing": {
+            "record_id": existing.record_id, "document_id": existing.id,
+            "record_code": rec.record_code if rec else None,
+            "title": rec.title if rec else None,
+            "uploaded_at": iso(existing.created_at),
+        },
+    }
+
+
 @router.post("/records/upload")
 async def upload_record(
     request: Request,
@@ -408,6 +482,7 @@ async def upload_record(
     title: Optional[str] = Form(None),
     document_date: Optional[str] = Form(None),
     family_profile_id: Optional[str] = Form(None),
+    force: bool = Form(False),
     user: User = Depends(require_patient),
     db: Session = Depends(get_db),
 ):
@@ -416,6 +491,19 @@ async def upload_record(
     date_val = _validate_date(document_date, "document date")
     data, mime = await read_upload(file)
     filename = safe_filename(file.filename)
+    digest = hashlib.sha256(data).hexdigest()
+    duplicate = _find_duplicate_document(db, user, digest, family_profile_id)
+    if duplicate and not force:
+        existing_rec = db.get(MedicalRecord, duplicate.record_id)
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Duplicate document detected (identical SHA-256 fingerprint). This file is already stored as "
+                f"record {existing_rec.record_code if existing_rec else duplicate.record_id}"
+                f"{' — ' + existing_rec.title if existing_rec and existing_rec.title else ''}. "
+                "Submit again with force=true to keep another copy."
+            ),
+        )
 
     rec = MedicalRecord(
         record_code=generate_record_code(db), owner_user_id=user.id, family_profile_id=family_profile_id,
@@ -429,21 +517,27 @@ async def upload_record(
     key = storage.save_bytes(rec.id, filename, data, mime, doc_id)
     doc = MedicalDocument(
         id=doc_id, record_id=rec.id, filename_original=filename, storage_key=key, mime_type=mime,
-        size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), uploaded_by_user_id=user.id,
+        size_bytes=len(data), sha256=digest, uploaded_by_user_id=user.id,
     )
     db.add(doc)
     db.flush()
 
-    text_info = extract_text_from_file(storage.path(key), mime)
+    text_info = extract_text_from_file(storage.path(key), mime, db=db, user_id=user.id)
     pages = text_info.get("pages")
     if pages:
         doc.page_count = pages
+    doc.ocr_confidence = text_info.get("confidence")
     rec.extracted_text = text_info.get("text") or None
-    rec.ocr_meta = {"method": text_info.get("method"), "pages": pages, "warning": text_info.get("warning")}
+    rec.ocr_meta = {
+        "method": text_info.get("method"), "pages": pages, "warning": text_info.get("warning"),
+        "confidence": text_info.get("confidence"),
+        "details": _sanitize_ocr_meta(text_info.get("ocr_meta")),
+        "duplicate_forced": bool(duplicate and force),
+    }
     text = (text_info.get("text") or "").strip()
 
     if text:
-        analysis = run_document_pipeline(db, text=text, category_hint=hint, user_id=user.id, record_id=rec.id)
+        analysis = run_document_pipeline(db, text=text, category_hint=hint, user_id=user.id, record_id=rec.id, ocr_meta=rec.ocr_meta)
         rec.ai_analysis = analysis
         rec.processing_status = "needs_review"
         detected = analysis.get("detected_category") or "other"
@@ -456,14 +550,19 @@ async def upload_record(
         if not rec.document_date and extracted_date:
             rec.document_date = extracted_date
             rec.record_date_source = "ai_extracted"
+        confidence_note = ""
+        if text_info.get("confidence") is not None:
+            confidence_note = f" OCR confidence: {round(text_info['confidence'] * 100)}%."
         rec.processing_message = (
-            f"Text extracted ({text_info.get('method')}). AI/deterministic analysis completed and requires your verification "
+            f"Text extracted ({text_info.get('method')}).{confidence_note} AI/deterministic analysis completed and requires your verification "
             f"before anything is saved as verified medical information."
         )
     else:
         warning = text_info.get("warning") or "No readable text could be extracted."
         rec.processing_status = "ocr_unavailable"
         rec.processing_message = warning
+    sync_record_chunks(db, rec)
+    _sync_patient_chunks(db, user, family_profile_id)
     _add_audit_patient(db, request, user, "record_uploaded", resource_type="medical_record", resource_id=rec.id)
     db.commit()
     db.refresh(rec)
@@ -492,6 +591,8 @@ def create_manual_record(body: ManualRecordRequest, user: User = Depends(require
     else:
         rec.verified_data = {"summary": verify_payload.get("summary") or body.notes, **verify_payload}
     rec.processing_message = "Manually entered by the patient (patient-reported; not clinically verified)."
+    sync_record_chunks(db, rec)
+    _sync_patient_chunks(db, user, body.family_profile_id)
     db.commit()
     db.refresh(rec)
     return record_detail(db, rec)
@@ -504,6 +605,12 @@ def _apply_verified_data(db: Session, rec: MedicalRecord, fields: dict[str, Any]
         meds_raw = fields.get("medicines")
         if not isinstance(meds_raw, list):
             raise HTTPException(status_code=400, detail="Prescription verification requires a 'medicines' list.")
+        ai_fields = {k: v for k, v in ((rec.ai_analysis or {}).get("fields") or {}).items()}
+        ai_meds = ai_fields.get("medicines") if isinstance(ai_fields.get("medicines"), list) else []
+        ai_by_name = {
+            str(m.get("medicine_name") or "").strip().lower(): m
+            for m in ai_meds if isinstance(m, dict)
+        }
         clean_meds = []
         for idx, m in enumerate(meds_raw):
             if not isinstance(m, dict):
@@ -511,6 +618,11 @@ def _apply_verified_data(db: Session, rec: MedicalRecord, fields: dict[str, Any]
             name = str(m.get("medicine_name") or "").strip()
             if not name:
                 raise HTTPException(status_code=400, detail=f"Medicine #{idx + 1} is missing a medicine name.")
+            ai_med = ai_by_name.get(name.lower()) or (ai_meds[idx] if idx < len(ai_meds) and isinstance(ai_meds[idx], dict) else {})
+            field_conf = m.get("field_confidence")
+            if not isinstance(field_conf, dict):
+                field_conf = ai_med.get("field_confidence") if isinstance(ai_med.get("field_confidence"), dict) else None
+            source_text = m.get("source_text") or m.get("source_line") or ai_med.get("source_text") or ai_med.get("source_line")
             clean_meds.append({
                 "medicine_name": name[:200],
                 "strength": (str(m["strength"]).strip() or None) if m.get("strength") else None,
@@ -519,6 +631,8 @@ def _apply_verified_data(db: Session, rec: MedicalRecord, fields: dict[str, Any]
                 "duration": (str(m["duration"]).strip() or None) if m.get("duration") else None,
                 "route": (str(m["route"]).strip() or None) if m.get("route") else None,
                 "special_instructions": (str(m["special_instructions"]).strip() or None) if m.get("special_instructions") else None,
+                "field_confidence": field_conf,
+                "source_text": str(source_text)[:500] if source_text else None,
             })
         if not clean_meds:
             raise HTTPException(status_code=400, detail="At least one medicine with a name is required.")
@@ -527,6 +641,9 @@ def _apply_verified_data(db: Session, rec: MedicalRecord, fields: dict[str, Any]
             "doctor_name": (str(fields["doctor_name"]).strip() or None) if fields.get("doctor_name") else None,
             "prescription_date": rx_date,
             "medicines": clean_meds,
+            "field_confidence": fields.get("field_confidence") or ai_fields.get("field_confidence") or {},
+            "field_confidence_scores": fields.get("field_confidence_scores") or ai_fields.get("field_confidence_scores") or {},
+            "field_sources": fields.get("field_sources") or ai_fields.get("field_sources") or {},
         })
         rx = db.query(Prescription).filter(Prescription.record_id == rec.id, Prescription.owner_user_id == user.id).first()
         if rx and rx.created_by_role != "patient":
@@ -554,6 +671,7 @@ def _apply_verified_data(db: Session, rec: MedicalRecord, fields: dict[str, Any]
                 prescription_id=rx.id, medicine_name=m["medicine_name"], strength=m["strength"], dose=m["dose"],
                 frequency=m["frequency"], duration=m["duration"], route=m["route"],
                 special_instructions=m["special_instructions"], verified=True, sort_order=idx,
+                field_confidence=m.get("field_confidence"), source_text=m.get("source_text"),
             ))
         rec.document_date = fields.get("prescription_date") or rec.document_date
     elif category == "lab_report":
@@ -577,12 +695,14 @@ def _apply_verified_data(db: Session, rec: MedicalRecord, fields: dict[str, Any]
             flag = allowed_flags.get(flag_raw)
             if flag_raw and not flag:
                 raise HTTPException(status_code=400, detail=f"Invalid abnormal flag '{r.get('abnormal_flag')}' for '{name}'.")
+            ref_range = (str(r["reference_range"]).strip()[:100] or None) if r.get("reference_range") else None
             clean_results.append({
                 "test_name": name[:200], "test_name_normalized": normalize_test_name(name)[:200],
                 "result_value": value[:100],
                 "unit": (str(r["unit"]).strip()[:60] or None) if r.get("unit") else None,
-                "reference_range": (str(r["reference_range"]).strip()[:100] or None) if r.get("reference_range") else None,
+                "reference_range": ref_range,
                 "abnormal_flag": flag,
+                "range_status": r.get("range_status") or compute_range_status(value[:100], ref_range),
                 "source_text": str(r.get("source_text"))[:400] if r.get("source_text") else None,
             })
         if not clean_results:
@@ -607,7 +727,8 @@ def _apply_verified_data(db: Session, rec: MedicalRecord, fields: dict[str, Any]
             db.add(LaboratoryResult(
                 lab_report_id=lab.id, test_name=r["test_name"], test_name_normalized=r["test_name_normalized"],
                 result_value=r["result_value"], unit=r["unit"], reference_range=r["reference_range"],
-                abnormal_flag=r["abnormal_flag"], uncertain=False, source_text=r.get("source_text"),
+                abnormal_flag=r["abnormal_flag"], range_status=r.get("range_status"),
+                uncertain=False, source_text=r.get("source_text"),
             ))
         rec.document_date = lab_date or rec.document_date
     else:
@@ -639,6 +760,9 @@ def verify_record(record_id: str, body: RecordVerifyRequest, user: User = Depend
         )
         notify(db, user.id, "Record verified", f"'{rec.title}' was verified. {verify_note}", kind="record",
                link=f"/patient/records/{rec.id}")
+    db.flush()
+    sync_record_chunks(db, rec)
+    _sync_patient_chunks(db, user, rec.family_profile_id)
     db.commit()
     db.refresh(rec)
     return record_detail(db, rec)
@@ -653,6 +777,8 @@ def update_record(record_id: str, body: RecordUpdateRequest, user: User = Depend
         rec.category = _validate_category(body.category)
     if body.document_date is not None:
         rec.document_date = _validate_date(body.document_date, "document date")
+    sync_record_chunks(db, rec)
+    _sync_patient_chunks(db, user, rec.family_profile_id)
     db.commit()
     db.refresh(rec)
     return record_detail(db, rec)
@@ -738,6 +864,8 @@ def delete_record(record_id: str, request: Request, user: User = Depends(require
     _add_audit_patient(db, request, user, "record_deleted", resource_type="medical_record", resource_id=rec.id,
                        detail=f"deleted record {rec.record_code}")
     db.delete(rec)
+    db.flush()
+    _sync_patient_chunks(db, user, rec.family_profile_id)
     db.commit()
     return {"ok": True}
 
@@ -855,6 +983,33 @@ def list_labs(family_profile_id: Optional[str] = None, user: User = Depends(requ
     return {"items": ctx["labs"]}
 
 
+@router.get("/labs/explain")
+def explain_lab_test(
+    test_name: str = Query(..., min_length=1, max_length=200),
+    language: str = Query("en"),
+    family_profile_id: Optional[str] = None,
+    user: User = Depends(require_patient),
+    db: Session = Depends(get_db),
+):
+    _check_family(db, user, family_profile_id)
+    ctx = collect_patient_context(db, user.id, family_profile_id)
+    key = normalize_test_name(test_name)
+    result = None
+    for lab in ctx["labs"]:
+        for r in lab["results"]:
+            if r["test_name_normalized"] == key or key in r["test_name_normalized"] or r["test_name_normalized"] in key:
+                result = r
+                break
+        if result:
+            break
+    if result is None:
+        raise HTTPException(status_code=404, detail="No laboratory result with that test name was found in your records.")
+    return get_lab_explanation(
+        db, test_name=result["test_name"], result=result,
+        language="ur" if language == "ur" else "en", owner_user_id=user.id,
+    )
+
+
 @router.get("/labs/trends")
 def lab_trends(test_name: Optional[str] = None, family_profile_id: Optional[str] = None,
                user: User = Depends(require_patient), db: Session = Depends(get_db)):
@@ -882,6 +1037,7 @@ def lab_trends(test_name: Optional[str] = None, family_profile_id: Optional[str]
                 points.append({
                     "date": lab.get("report_date"), "value": r.get("result_value"), "unit": r.get("unit"),
                     "reference_range": r.get("reference_range"), "abnormal_flag": r.get("abnormal_flag"),
+                    "range_status": r.get("range_status"),
                     "lab_name": lab.get("lab_name"), "report_id": lab["id"], "record_id": lab.get("record_id"),
                 })
     points.sort(key=lambda p: (p["date"] or "", p["report_id"]))
@@ -1255,6 +1411,101 @@ def mark_all_notifications_read(user: User = Depends(require_patient), db: Sessi
     return {"ok": True}
 
 
+@router.get("/search")
+def search_records(
+    q: str = Query(..., min_length=1, max_length=500),
+    family_profile_id: Optional[str] = None,
+    limit: int = Query(10, ge=1, le=50),
+    user: User = Depends(require_patient),
+    db: Session = Depends(get_db),
+):
+    """Intent detection + SQL retrieval + BM25 over encrypted patient chunks (owner-scoped)."""
+    _check_family(db, user, family_profile_id)
+    ctx = collect_patient_context(db, user.id, family_profile_id)
+    items = build_context_items(ctx)
+    info = retrieve_medical(db, user.id, family_profile_id, q, items=items, limit=limit)
+    results = []
+    for r in info["results"][:limit]:
+        results.append({
+            "source_type": r.get("source_type"), "source_id": r.get("source_id"), "record_id": r.get("record_id"),
+            "label": r.get("label"), "date": r.get("date") or None,
+            "snippet": (r.get("text") or "")[:600],
+            "score": r.get("score"), "retrieval": r.get("retrieval"),
+        })
+    db.commit()  # persist encrypted chunk sync
+    return {
+        "query": q, "intent": info["intent"], "results": results,
+        "sql_hits": len(info["sql_results"]), "bm25_hits": len(info["bm25_results"]),
+        "chunk_count": info["chunk_count"],
+        "note": "Results are matched from your own records only. Matching text is not a diagnosis; verify against original documents.",
+    }
+
+
+@router.get("/insights")
+def medical_record_insights(family_profile_id: Optional[str] = None, user: User = Depends(require_patient),
+                            db: Session = Depends(get_db)):
+    _check_family(db, user, family_profile_id)
+    ctx = collect_patient_context(db, user.id, family_profile_id)
+    mark_missed = 0
+    today_doses = build_today_schedule(db, user.id, family_profile_id)
+    db.commit()
+    verified = [r for r in ctx["records"] if r["processing_status"] in ("verified", "manual")]
+    pending = [r for r in ctx["records"] if r["processing_status"] in ("needs_review", "ocr_unavailable", "uploaded", "failed")]
+    labs = ctx["labs"]
+    flagged_results = [
+        {"test_name": r["test_name"], "result_value": r.get("result_value"), "unit": r.get("unit"),
+         "reference_range": r.get("reference_range"), "abnormal_flag": r.get("abnormal_flag"),
+         "range_status": r.get("range_status"), "report_date": lab.get("report_date"), "report_id": lab["id"]}
+        for lab in labs for r in lab["results"]
+        if r.get("abnormal_flag") in ("High", "Low", "Abnormal", "Positive", "Reactive")
+        or r.get("range_status") in ("High", "Low")
+    ]
+    pending_labs = [
+        {"test_name": r["test_name"], "report_date": lab.get("report_date")}
+        for lab in labs for r in lab["results"] if r.get("uncertain")
+    ]
+    active_meds = [m for m in ctx["medications"] if m["status"] == "active"]
+    data_gaps = []
+    if not ctx["profile"].get("blood_group"):
+        data_gaps.append("Blood group not recorded in profile.")
+    if not ctx["allergies"]:
+        data_gaps.append("No allergies recorded (absence of a record does not confirm no allergies).")
+    if pending:
+        data_gaps.append(f"{len(pending)} uploaded record(s) await your verification.")
+    if pending_labs:
+        data_gaps.append(f"{len(pending_labs)} laboratory result(s) are marked uncertain (missing unit/reference range).")
+    return {
+        "summary": {
+            "records_total": len(ctx["records"]), "records_verified": len(verified), "records_pending": len(pending),
+            "prescriptions": len(ctx["prescriptions"]), "active_medications": len(active_meds),
+            "lab_reports": len(labs), "lab_results": sum(len(l["results"]) for l in labs),
+            "flagged_results": len(flagged_results), "consultations": len(ctx["consultations"]),
+            "allergies": len(ctx["allergies"]), "conditions": len(ctx["conditions"]),
+            "today_doses_total": len(today_doses),
+            "today_doses_taken": sum(1 for d in today_doses if d["status"] == "taken"),
+            "today_doses_missed": sum(1 for d in today_doses if d["status"] == "missed"),
+        },
+        "flagged_lab_results": flagged_results[:50],
+        "uncertain_lab_results": pending_labs[:50],
+        "active_medications": [
+            {"id": m["id"], "medicine_name": m["medicine_name"], "strength": m.get("strength"),
+             "dose": m.get("dose"), "frequency": m.get("frequency"), "source": m["source"],
+             "schedules": m["schedules"]}
+            for m in active_meds
+        ],
+        "recent_records": [
+            {"id": r["id"], "record_code": r["record_code"], "title": r["title"], "category": r["category"],
+             "document_date": r["document_date"], "processing_status": r["processing_status"],
+             "verification_label": "Patient-verified" if r["processing_status"] == "verified" else (
+                 "Patient-reported" if r["processing_status"] == "manual" else "Awaiting verification")}
+            for r in ctx["records"][:10]
+        ],
+        "data_gaps": data_gaps,
+        "note": "Deterministic summary of your own records. Flags and range status come from the uploaded reports; "
+                "this is not a diagnosis. Discuss abnormal results with a qualified clinician.",
+    }
+
+
 # ------------------------------------------------------------------ summary PDF / export / delete account
 @router.get("/summary/pdf")
 def summary_pdf(
@@ -1262,6 +1513,7 @@ def summary_pdf(
     profile: bool = True, allergies: bool = True, conditions: bool = True, medications: bool = True,
     prescriptions: bool = True, labs: bool = True, timeline: bool = True, consultations: bool = True,
     records: bool = True, family_profile_id: Optional[str] = None,
+    language: str = Query("en"),
     user: User = Depends(require_patient), db: Session = Depends(get_db),
 ):
     _check_family(db, user, family_profile_id)
@@ -1272,22 +1524,26 @@ def summary_pdf(
     }
     if not any(include.values()):
         raise HTTPException(status_code=400, detail="Select at least one section to include in the summary.")
+    lang = (language or "en").lower()
+    if lang not in ("en", "ur", "bilingual"):
+        raise HTTPException(status_code=400, detail="language must be one of: en, ur, bilingual.")
     prof = _get_profile(db, user)
     pdf_bytes = build_summary_pdf(
         db, user.id, family_profile_id=family_profile_id, include=include,
         generated_by=f"Patient self-service ({prof.full_name or user.email})",
+        language=lang,
     )
     _add_audit_patient(db, request, user, "export_summary_pdf", resource_type="summary_pdf",
-                       detail=f"include={','.join(k for k, v in include.items() if v)}")
+                       detail=f"include={','.join(k for k, v in include.items() if v)}; language={lang}")
     db.commit()
     return Response(
         content=pdf_bytes, media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="medifact-medical-summary.pdf"', "Cache-Control": "private, no-store"},
+        headers={"Content-Disposition": f'attachment; filename="medifact-medical-summary-{lang}.pdf"',
+                 "Cache-Control": "private, no-store"},
     )
 
 
-@router.get("/export")
-def export_data(request: Request, user: User = Depends(require_patient), db: Session = Depends(get_db)):
+def _build_export_payload(db: Session, user: User) -> dict:
     ctx = collect_patient_context(db, user.id)
     families = db.query(FamilyProfile).filter(FamilyProfile.owner_user_id == user.id).all()
     family_data = []
@@ -1300,7 +1556,7 @@ def export_data(request: Request, user: User = Depends(require_patient), db: Ses
     acts = family_filter(db.query(HealthActivity), HealthActivity, user.id, None).order_by(HealthActivity.recorded_at.desc()).all()
     from ..models import AccessPermission
     perms = db.query(AccessPermission).filter(AccessPermission.owner_user_id == user.id).all()
-    export = {
+    return {
         "exported_at": iso(utcnow()), "account": {"email": user.email, "role": user.role},
         "profile": ctx["profile"], "allergies": ctx["allergies"], "conditions": ctx["conditions"],
         "medications": [{k: v for k, v in m.items() if k != "created_at"} for m in ctx["medications"]],
@@ -1313,10 +1569,87 @@ def export_data(request: Request, user: User = Depends(require_patient), db: Ses
                                 "granted_at": iso(p.granted_at), "expires_at": iso(p.expires_at)} for p in perms],
         "note": "This export contains your personal health data. Store it securely.",
     }
+
+
+@router.get("/export")
+def export_data(request: Request, user: User = Depends(require_patient), db: Session = Depends(get_db)):
+    export = _build_export_payload(db, user)
     _add_audit_patient(db, request, user, "data_export", resource_type="account")
     db.commit()
     return JSONResponse(content=jsonable_encoder(export),
                         headers={"Content-Disposition": 'attachment; filename="medifact-data-export.json"'})
+
+
+@router.get("/export/archive")
+def export_archive(request: Request, user: User = Depends(require_patient), db: Session = Depends(get_db)):
+    """Complete data portability: JSON export + every original uploaded document in a ZIP archive."""
+    export = _build_export_payload(db, user)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("medifact-data-export.json", json.dumps(jsonable_encoder(export), indent=2, ensure_ascii=False))
+        manifest = []
+        records = db.query(MedicalRecord).filter(
+            MedicalRecord.owner_user_id == user.id, MedicalRecord.is_deleted.is_(False)
+        ).order_by(MedicalRecord.uploaded_at.asc()).all()
+        for rec in records:
+            for doc in rec.documents:
+                try:
+                    data_bytes = storage.read_bytes(doc.storage_key)
+                except HTTPException:
+                    manifest.append({"record_code": rec.record_code, "filename": doc.filename_original,
+                                     "status": "missing_from_storage"})
+                    continue
+                safe_name = safe_filename(doc.filename_original)
+                arcname = f"files/{rec.record_code}/{doc.id[:8]}-{safe_name}"
+                zf.writestr(arcname, data_bytes)
+                manifest.append({
+                    "record_code": rec.record_code, "record_title": rec.title, "category": rec.category,
+                    "document_id": doc.id, "filename": doc.filename_original, "archive_path": arcname,
+                    "mime_type": doc.mime_type, "size_bytes": doc.size_bytes, "sha256": doc.sha256,
+                    "family_profile_id": rec.family_profile_id, "status": "included",
+                })
+        zf.writestr("files-manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
+    _add_audit_patient(db, request, user, "data_export_archive", resource_type="account",
+                       detail=f"files={len(manifest)}")
+    db.commit()
+    return Response(
+        content=buf.getvalue(), media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="medifact-complete-export.zip"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/preferences")
+def get_preferences(user: User = Depends(require_patient)):
+    return {
+        "preferred_language": user.preferred_language or "en",
+        "preferences": user.preferences or {},
+        "available_languages": [
+            {"code": "en", "label": "English"},
+            {"code": "ur", "label": "اردو (Urdu)"},
+        ],
+        "supported": {
+            "ui_languages": ["en", "ur"],
+            "pdf_languages": ["en", "ur", "bilingual"],
+            "note": "Language preference affects default summary PDF and assistant language suggestions; you can override per request.",
+        },
+    }
+
+
+@router.patch("/preferences")
+def update_preferences(body: PatientPreferencesUpdate, user: User = Depends(require_patient),
+                       db: Session = Depends(get_db)):
+    if body.preferred_language is not None:
+        user.preferred_language = body.preferred_language
+    if body.preferences is not None:
+        current = dict(user.preferences or {})
+        current.update(body.preferences)
+        user.preferences = current
+    db.commit()
+    db.refresh(user)
+    return get_preferences(user)
 
 
 @router.delete("/account")

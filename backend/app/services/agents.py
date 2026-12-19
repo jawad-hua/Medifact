@@ -10,6 +10,7 @@ Design rules:
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 from typing import Any, Optional
@@ -18,8 +19,15 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..models import AgentRun, User
+from . import ai_providers
 from .extractors import classify_document, extract_document, groq_available, parse_date_flexible
 from .patient_data import collect_patient_context
+from .retrieval import bm25_rank, detect_intent, retrieve_medical
+
+SAFETY_PASS = "pass"
+SAFETY_WARN = "warn"
+SAFETY_BLOCK = "block"
+SAFETY_EMERGENCY = "emergency"
 
 DISCLAIMER_EN = (
     "This information is retrieved from your own medical records and is not a diagnosis or treatment advice. "
@@ -31,12 +39,26 @@ DISCLAIMER_UR = (
 )
 
 EMERGENCY_TERMS = [
-    "chest pain", "heart attack", "can't breathe", "cannot breathe", "difficulty breathing", "shortness of breath",
-    "severe bleeding", "bleeding heavily", "unconscious", "fainted", "stroke", "seizure", "suicide", "suicidal",
-    "kill myself", "end my life", "self harm", "self-harm", "overdose", "poisoning", "anaphylaxis", "throat swelling",
-    "سینے میں درد", "دل کا دورہ", "سانس لینے میں",
-    "سانس نہیں", "شدید خون", "بے ہوش", "خودکشی", "زہر", "فالج",
+    "chest pain", "heart attack", "can't breathe", "cannot breathe", "cant breathe", "difficulty breathing",
+    "shortness of breath", "severe bleeding", "bleeding heavily", "unconscious", "fainted", "stroke", "seizure",
+    "suicide", "suicidal", "kill myself", "end my life", "self harm", "self-harm", "overdose", "poisoning",
+    "anaphylaxis", "throat swelling", "not breathing", "no pulse", "severe chest", "collapse", "convulsions",
+    # Urdu script
+    "سینے میں درد", "دل کا دورہ", "سانس لینے میں", "سانس نہیں", "شدید خون", "بے ہوش", "خودکشی", "زہر", "فالج",
+    "دورہ پڑنا", "گلا بند", "ہنگامی",
+    # Roman Urdu
+    "seene mein dard", "seene me dard", "seene main dard", "sine mein dard", "sine me dard",
+    "dil ka dora", "dil ka attack", "dil ka dorah", "saans nahi", "saans nahi aa rahi", "saans lene mein",
+    "saans lene me", "saans lene mein dushwari", "saans lene me dushwari", "dam ghut raha", "dam ghut",
+    "ghutan", "khoon beh raha", "khoon bah raha", "shadeed khoon", "bohat khoon", "behosh", "behoshi",
+    "falaaj", "falaj", "mirgi", "khudkushi", "khud kushi", "khud ko khatam", "zeher", "zahar",
+    "kuch zeher", "zahar kha", "naak se khoon", "dora parna", "hath sun ho gaya", "baat band",
 ]
+
+ROMAN_URDU_EMERGENCY_HINTS = {
+    "seene mein dard", "seene me dard", "dil ka dora", "saans nahi", "saans lene me",
+    "saans lene mein", "behosh", "khudkushi", "zeher", "falaaj", "falaj", "khoon beh",
+}
 
 URDU_INTENT_WORDS = {
     "دوا": "medicine", "دوائی": "medicine", "ادویات": "medicine", "رپورٹ": "report", "رپورٹس": "report",
@@ -82,6 +104,15 @@ def detect_emergency(question: str) -> bool:
     return any(term in low for term in EMERGENCY_TERMS)
 
 
+def detect_emergency_language(question: str) -> str:
+    low = (question or "").lower()
+    if any(term in low for term in ROMAN_URDU_EMERGENCY_HINTS):
+        return "roman_urdu"
+    if re.search(r"[\u0600-\u06FF]", question or ""):
+        return "ur"
+    return "en"
+
+
 def safety_review_extraction(analysis: dict) -> dict:
     """Safety Agent: reviews an extraction proposal before it is shown to the patient."""
     flags: list[str] = []
@@ -118,11 +149,13 @@ def safety_review_extraction(analysis: dict) -> dict:
             flags.append("No readable summary could be produced.")
 
     flags.extend(fields.get("warnings") or [])
+    unique_flags = list(dict.fromkeys(flags))
     return {
-        "flags": list(dict.fromkeys(flags)),
+        "flags": unique_flags,
         "uncertain_field_count": uncertain_count,
         "requires_review": True,
         "verified": False,
+        "outcome": SAFETY_WARN if unique_flags else SAFETY_PASS,
         "note": "Extraction is an unverified proposal. Original document and extracted text are preserved separately.",
     }
 
@@ -136,8 +169,14 @@ OUTPUT_UNSAFE_PATTERNS = [
 ]
 
 
+BLOCKING_SAFETY_FLAGS = {
+    "possible_dosage_advice", "possible_treatment_direction",
+    "possible_prescription_or_diagnosis", "possible_diagnosis_claim",
+}
+
+
 def safety_check_output(text: str) -> list[str]:
-    """Safety Agent: screens generated clinical text for unsafe directives."""
+    """Safety Agent layer 1 (deterministic): screens generated clinical text for unsafe directives."""
     flags = []
     for pattern, flag in OUTPUT_UNSAFE_PATTERNS:
         if re.search(pattern, text or "", re.I):
@@ -145,9 +184,83 @@ def safety_check_output(text: str) -> list[str]:
     return list(dict.fromkeys(flags))
 
 
+def safety_verify_output(
+    text: str,
+    *,
+    db=None,
+    user_id: Optional[str] = None,
+    run_llm_layer: bool = True,
+) -> dict:
+    """Multi-layer safety: deterministic rules + optional LLM verification.
+
+    Outcomes: pass | warn | block | emergency. The deterministic layer always runs;
+    the LLM layer can only escalate severity (never downgrade a deterministic block).
+    """
+    deterministic_flags = safety_check_output(text)
+    if detect_emergency(text):
+        return {
+            "outcome": SAFETY_EMERGENCY,
+            "flags": list(dict.fromkeys(deterministic_flags + ["emergency_keywords"])) if deterministic_flags else ["emergency_keywords"],
+            "layers": ["deterministic"],
+            "reason": "Emergency keywords detected in generated text.",
+        }
+    if any(f in BLOCKING_SAFETY_FLAGS for f in deterministic_flags):
+        return {
+            "outcome": SAFETY_BLOCK,
+            "flags": deterministic_flags,
+            "layers": ["deterministic"],
+            "reason": "Unsafe clinical directive detected by deterministic rules.",
+        }
+
+    outcome = SAFETY_WARN if deterministic_flags else SAFETY_PASS
+    flags = list(deterministic_flags)
+    layers = ["deterministic"]
+
+    if run_llm_layer and ai_providers.ai_available() and not ai_providers.mock_enabled() and (text or "").strip():
+        system = (
+            "You are a medical safety verifier. Classify the DRAFT ANSWER below into exactly one verdict: "
+            "\"pass\" (factual, grounded, no unsafe direction), \"warn\" (uncertain or incomplete wording), or "
+            "\"block\" (contains diagnosis, prescription, dosage change, or treatment direction). "
+            "Return JSON: {\"verdict\":\"pass\"|\"warn\"|\"block\",\"reasons\":[string]}. Do not add medical advice."
+        )
+        result = ai_providers.generate(
+            "fast", system, f"Draft answer:\n{(text or '')[:6000]}",
+            json_mode=True, prompt_name="safety_verifier", db=db, user_id=user_id,
+        )
+        if result.ok:
+            try:
+                data = json.loads(result.text)
+                verdict = str(data.get("verdict") or "").lower()
+                reasons = data.get("reasons") if isinstance(data.get("reasons"), list) else []
+                layers.append("llm")
+                if verdict == "block":
+                    outcome = SAFETY_BLOCK
+                    flags.append("llm_safety_verifier_blocked")
+                    flags.extend(f"llm:{str(r)[:80]}" for r in reasons[:3])
+                elif verdict == "warn":
+                    if outcome == SAFETY_PASS:
+                        outcome = SAFETY_WARN
+                    flags.append("llm_safety_verifier_warned")
+                    flags.extend(f"llm:{str(r)[:80]}" for r in reasons[:3])
+                elif verdict == "pass" and outcome == SAFETY_PASS:
+                    flags.append("llm_safety_verifier_passed")
+            except Exception:
+                flags.append("llm_safety_verifier_invalid_response")
+        else:
+            flags.append("llm_safety_verifier_unavailable")
+    return {
+        "outcome": outcome,
+        "flags": list(dict.fromkeys(flags)),
+        "layers": layers,
+        "reason": "Deterministic rules " + ("flagged" if deterministic_flags else "passed")
+                  + ("; LLM verifier ran" if "llm" in layers else ""),
+    }
+
+
 # ------------------------------------------------------------------ document pipeline
 def run_document_pipeline(
-    db: Session, *, text: str, category_hint: Optional[str], user_id: Optional[str], record_id: Optional[str]
+    db: Session, *, text: str, category_hint: Optional[str], user_id: Optional[str], record_id: Optional[str],
+    ocr_meta: Optional[dict] = None,
 ) -> dict:
     """Orchestrator: Records Agent -> Prescription/Lab Agent -> Safety Agent."""
     trace: list[dict] = []
@@ -156,9 +269,11 @@ def run_document_pipeline(
     t0 = time.time()
     detected = classify_document(text, category_hint)
     operations += 1
-    trace.append({"agent": "RecordsAgent", "status": "ok", "mode": "deterministic", "detail": f"classified as {detected}"})
+    dur0 = int((time.time() - t0) * 1000)
+    trace.append({"agent": "RecordsAgent", "status": "ok", "mode": "deterministic",
+                  "detail": f"classified as {detected}", "duration_ms": dur0})
     log_agent_run(db, "RecordsAgent", mode="deterministic", user_id=user_id, record_id=record_id,
-                  duration_ms=int((time.time() - t0) * 1000), detail=f"classified as {detected}")
+                  duration_ms=dur0, detail=f"classified as {detected}")
 
     agent_for_category = {
         "prescription": "PrescriptionAgent",
@@ -166,40 +281,52 @@ def run_document_pipeline(
     }.get(detected, "RecordsAgent")
 
     t1 = time.time()
-    extraction = extract_document(text, category_hint=detected, allow_groq=True)
+    extraction = extract_document(text, category_hint=detected, allow_groq=True, db=db, user_id=user_id)
     extraction["detected_category"] = extraction.get("detected_category") or detected
     mode = extraction.get("mode", "deterministic")
-    status = "ok" if extraction.get("ai_provider") == "groq" or mode == "deterministic" else "fallback"
-    if extraction.get("ai_provider") is None and groq_available() is False and mode == "deterministic":
-        status = "deterministic_fallback" if False else "ok"
+    provider = extraction.get("ai_provider")
+    if mode in ("deterministic",):
+        status = "deterministic"
+    elif mode == "mockllm":
+        status = "ok"
+    else:
+        status = "ok" if provider else "fallback"
+    dur1 = int((time.time() - t1) * 1000)
     trace.append({
-        "agent": agent_for_category, "status": status if mode == "groq" else "ok", "mode": mode,
+        "agent": agent_for_category, "status": status, "mode": mode,
         "detail": "structured extraction" if extraction.get("fields") else "empty extraction",
+        "duration_ms": dur1,
     })
-    log_agent_run(db, agent_for_category, status="ok" if mode == "groq" else "deterministic", mode=mode,
-                  user_id=user_id, record_id=record_id, duration_ms=int((time.time() - t1) * 1000),
+    log_agent_run(db, agent_for_category, status="ok" if mode != "deterministic" else "deterministic", mode=mode,
+                  user_id=user_id, record_id=record_id, duration_ms=dur1,
                   detail=f"{extraction['detected_category']} extraction, requires review")
 
     t2 = time.time()
     safety = safety_review_extraction(extraction)
+    dur2 = int((time.time() - t2) * 1000)
     trace.append({"agent": "SafetyAgent", "status": "ok", "mode": "deterministic",
-                  "detail": f"{len(safety['flags'])} review flag(s), requires_review=True"})
+                  "detail": f"{len(safety['flags'])} review flag(s), requires_review=True",
+                  "duration_ms": dur2})
     log_agent_run(db, "SafetyAgent", mode="deterministic", user_id=user_id, record_id=record_id,
-                  duration_ms=int((time.time() - t2) * 1000), detail=f"flags={len(safety['flags'])}")
+                  duration_ms=dur2, detail=f"flags={len(safety['flags'])}")
 
     return {
         "document_type": extraction["detected_category"],
         "detected_category": extraction["detected_category"],
         "mode": mode,
-        "ai_provider": extraction.get("ai_provider"),
+        "ai_provider": provider,
+        "provider_meta": extraction.get("provider_meta"),
         "fields": extraction.get("fields", {}),
         "field_confidence": (extraction.get("fields") or {}).get("field_confidence", {}),
+        "field_confidence_scores": (extraction.get("fields") or {}).get("field_confidence_scores", {}),
+        "field_sources": (extraction.get("fields") or {}).get("field_sources", {}),
         "warnings": safety["flags"],
         "safety": safety,
         "requires_review": True,
         "agent_trace": trace,
-        "llm_calls": 1 if extraction.get("ai_provider") == "groq" else 0,
+        "llm_calls": 1 if provider and provider != "deterministic" else 0,
         "deterministic_operations": operations,
+        "ocr_meta": ocr_meta,
     }
 
 
@@ -369,16 +496,22 @@ def _sources_footer(used: list[dict], language: str) -> str:
     return "\n\n" + header + "\n" + "\n".join(lines)
 
 
-def _emergency_answer(language: str) -> str:
+def _emergency_answer(language: str, detected_language: Optional[str] = None) -> str:
     if language == "ur":
         return (
             "یہ ممکنہ ہنگامی طبی صورتحال لگتی ہے۔ براہ کرم فوراً ہنگامی خدمات (پاکستان میں 1122) سے رابطہ کریں "
             "یا قریبی ایمرجنسی شعبے میں جائیں۔ میں ہنگامی حالات کی تشخیص یا علاج نہیں کر سکتا۔"
         )
-    return (
+    base = (
         "This sounds like a possible medical emergency. Please contact emergency services (1122 in Pakistan) or go to "
         "the nearest emergency department immediately. I cannot assess or treat emergencies."
     )
+    if detected_language == "roman_urdu":
+        base += (
+            "\n\nYeh possible medical emergency lag rahi hai. Foran Rescue 1122 (Pakistan) par call karein ya qareebi "
+            "emergency department jayein. Main emergency ki diagnosis ya ilaaj nahi kar sakta."
+        )
+    return base
 
 
 # ------------------------------------------------------------------ deterministic assistant
@@ -763,21 +896,26 @@ STRICT RULES:
 7. Reply in {language_name}. {language_rule} Keep the answer concise and clearly structured. Do not add a disclaimer (the app appends one)."""
 
 
-def _groq_chat(system: str, user: str, max_items_chars: int = 14000) -> tuple[Optional[str], Optional[str]]:
-    if not groq_available():
-        return None, "GROQ_API_KEY is not configured."
-    try:
-        from groq import Groq
+def _ai_chat(
+    system: str, user: str, max_items_chars: int = 14000, *, task: str = "fast",
+    db=None, user_id: Optional[str] = None, prompt_name: str = "assistant_answer",
+) -> tuple[Optional[str], Optional[str], dict]:
+    if not ai_providers.ai_available():
+        return None, "No AI provider is configured.", {"provider": None, "status": "no_provider"}
+    result = ai_providers.generate(
+        task, system, user[:max_items_chars], json_mode=False,
+        prompt_name=prompt_name, db=db, user_id=user_id,
+    )
+    meta = result.meta()
+    if result.ok:
+        return result.text, None, meta
+    return None, f"AI request failed ({result.error_type or 'unknown'}).", meta
 
-        client = Groq(api_key=settings.groq_api_key, timeout=settings.groq_timeout_seconds)
-        resp = client.chat.completions.create(
-            model=settings.groq_model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user[:max_items_chars]}],
-            temperature=0.1,
-        )
-        return (resp.choices[0].message.content or "").strip(), None
-    except Exception as exc:
-        return None, f"Groq request failed: {type(exc).__name__}"
+
+def _groq_chat(system: str, user: str, max_items_chars: int = 14000) -> tuple[Optional[str], Optional[str]]:
+    """Backward-compatible wrapper used by older call sites."""
+    text, err, _meta = _ai_chat(system, user, max_items_chars, task="fast", prompt_name="legacy_chat")
+    return text, err
 
 
 def _context_block(items: list[dict], limit: int = 45) -> str:
@@ -797,57 +935,133 @@ def answer_patient_question(
     *,
     language: str = "en",
     family_profile_id: Optional[str] = None,
+    history: Optional[list[dict]] = None,
 ) -> dict:
-    """Personal Assistant Agent + Safety Agent. Returns a dict (router persists messages)."""
+    """Personal Assistant Agent + Retrieval + Safety Agent. Returns a dict (router persists messages)."""
     ctx = collect_patient_context(db, user.id, family_profile_id)
     items = build_context_items(ctx)
     trace: list[dict] = []
     t0 = time.time()
+    history = history or []
     log_agent_run(db, "PersonalAssistantAgent", status="ok", mode="retrieval", user_id=user.id,
-                  detail=f"retrieved {len(items)} context item(s)")
-    trace.append({"agent": "PersonalAssistantAgent", "status": "ok", "mode": "retrieval", "detail": f"{len(items)} items"})
+                  detail=f"retrieved {len(items)} context item(s); history_turns={len(history)}")
+    trace.append({"agent": "PersonalAssistantAgent", "status": "ok", "mode": "retrieval",
+                  "detail": f"{len(items)} items; {len(history)} previous messages", "duration_ms": 1})
 
     if detect_emergency(question):
+        detected_lang = detect_emergency_language(question)
         log_agent_run(db, "SafetyAgent", status="blocked", mode="deterministic", user_id=user.id,
                       detail="emergency escalation response")
-        trace.append({"agent": "SafetyAgent", "status": "escalated", "mode": "deterministic", "detail": "emergency keywords"})
+        trace.append({"agent": "SafetyAgent", "status": "escalated", "mode": "deterministic",
+                      "detail": "emergency keywords detected", "duration_ms": 1})
         disclaimer = DISCLAIMER_UR if language == "ur" else DISCLAIMER_EN
         return {
-            "answer": _emergency_answer(language), "sources": [], "mode": "safety_escalation",
+            "answer": _emergency_answer(language, detected_lang), "sources": [], "mode": "safety_escalation",
             "mode_note": "Emergency keywords detected by the Safety Agent; an automatic escalation response was returned and no AI generation was used.",
-            "intent": "emergency",
-            "safety_flags": ["emergency_escalation"], "disclaimer": disclaimer,
+            "intent": "emergency", "retrieval_intent": "emergency",
+            "safety_flags": ["emergency_escalation"], "safety_outcome": SAFETY_EMERGENCY, "disclaimer": disclaimer,
             "agent_trace": trace, "retrieved_count": len(items), "is_emergency": True,
+            "memory_used": len(history),
         }
 
-    det_text, det_used, intent = _deterministic_answer(question, language, ctx, items)
-    trace.append({"agent": "RecordsAgent", "status": "ok", "mode": "deterministic", "detail": f"retrieval intent: {intent}"})
+    # Conversation memory: maintain context from the previous six turns for follow-up questions.
+    effective_question = question
+    if history and re.search(r"\b(it|that|this|them|those|same|above|previous|earlier|also)\b", question.lower()):
+        prev_user = next((m.get("content") for m in reversed(history) if m.get("sender") == "user"), None)
+        if prev_user:
+            effective_question = f"{prev_user} {question}"
+
+    # Intent-based retrieval: intent detection + SQL retrieval + encrypted BM25 chunks.
+    t_ret = time.time()
+    try:
+        retrieval_info = retrieve_medical(db, user.id, family_profile_id, effective_question, items=items)
+    except Exception:
+        retrieval_info = {"intent": detect_intent(effective_question), "results": [], "bm25_results": [], "sql_results": []}
+    retrieval_duration = int((time.time() - t_ret) * 1000)
+
+    det_text, det_used, intent = _deterministic_answer(effective_question, language, ctx, items)
+    # If deterministic intents found nothing, allow BM25 chunk matches to answer the query.
+    if intent == "not_found" and retrieval_info.get("bm25_results"):
+        by_source = {(it["source_type"], it.get("source_id")): it for it in items}
+        matched: list[dict] = []
+        for hit in retrieval_info["bm25_results"]:
+            it = by_source.get((hit.get("source_type"), hit.get("source_id")))
+            if it and it not in matched:
+                matched.append(it)
+        if matched:
+            heading = ("آپ کے ریکارڈ میں درج ذیل متعلقہ معلومات ملیں:" if language == "ur"
+                       else "Related information found in your records:")
+            lines = [
+                f"- [{it['ref']}] {it['label']} ({it.get('date') or 'date not recorded'}): {(it.get('text') or '')[:400]}"
+                for it in matched[:5]
+            ]
+            det_text = heading + "\n" + "\n".join(lines) + _sources_footer(matched[:5], language)
+            det_used = matched[:5]
+            intent = f"bm25_{detect_intent(effective_question)}"
+    trace.append({"agent": "RecordsAgent", "status": "ok", "mode": "deterministic",
+                  "detail": f"intent={detect_intent(effective_question)}; retrieval={len(retrieval_info.get('results', []))} hit(s); memory={len(history)}",
+                  "duration_ms": retrieval_duration})
 
     answer = det_text
     sources_used = det_used
     mode = "local_retrieval"
     safety_flags: list[str] = []
-    note = "Groq is not configured or unavailable; this answer was assembled by deterministic retrieval from your own records (no generative AI)."
+    safety_outcome = SAFETY_PASS
+    provider_meta: Optional[dict] = None
+    note = (
+        "No AI provider is configured or available; this answer was assembled by deterministic retrieval "
+        "from your own records (no generative AI)."
+    )
 
-    if groq_available():
+    if ai_providers.ai_available():
         language_name = "Urdu" if language == "ur" else "English"
         language_rule = "Write in Urdu script." if language == "ur" else "Write in English."
         system = ASSISTANT_SYSTEM.format(language_name=language_name, language_rule=language_rule)
+        history_block = ""
+        if history:
+            hist_lines = []
+            for msg in history[-12:]:
+                sender = "Patient" if msg.get("sender") == "user" else "Assistant"
+                content = (msg.get("content") or "").strip()
+                if content:
+                    hist_lines.append(f"{sender}: {content[:600]}")
+            if hist_lines:
+                history_block = "Previous conversation turns (for context only; do not invent facts from them):\n" + "\n".join(hist_lines) + "\n\n"
         user_prompt = (
+            f"{history_block}"
             f"Patient question: {question}\n\n"
             f"Context items (from this patient's own records only):\n{_context_block(items)}\n\n"
             "Answer the question using only these items and cite [R#] references."
         )
         t1 = time.time()
-        llm_text, err = _groq_chat(system, user_prompt)
-        if llm_text:
-            flags = safety_check_output(llm_text)
-            if any(f in {"possible_dosage_advice", "possible_treatment_direction", "possible_prescription_or_diagnosis", "possible_diagnosis_claim"} for f in flags):
-                safety_flags.extend(flags)
+        llm_text, err, provider_meta = _ai_chat(
+            system, user_prompt, task="fast", db=db, user_id=user.id, prompt_name="assistant_answer",
+        )
+        provider = provider_meta.get("provider")
+        if llm_text and provider == ai_providers.MOCK:
+            mode = "mockllm"
+            safety_flags.extend(["mockllm_mode", "deterministic_answer_used"])
+            safety_outcome = SAFETY_WARN
+            answer = "[MockLLM development mode — no real AI model was called]\n" + det_text
+            note = "MockLLM development mode is enabled. The deterministic record-retrieval answer is shown clearly labelled; no real AI generation was used."
+            log_agent_run(db, "PersonalAssistantAgent", status="ok", mode="mockllm", user_id=user.id,
+                          duration_ms=int((time.time() - t1) * 1000), detail="MockLLM demo mode; deterministic answer shown")
+            trace.append({"agent": "SafetyAgent", "status": "ok", "mode": "deterministic",
+                          "detail": "MockLLM labelled demo output; deterministic answer only",
+                          "duration_ms": int((time.time() - t1) * 1000)})
+        elif llm_text:
+            t_safety = time.time()
+            safety_result = safety_verify_output(llm_text, db=db, user_id=user.id, run_llm_layer=True)
+            safety_outcome = safety_result["outcome"]
+            if safety_result["outcome"] in (SAFETY_BLOCK, SAFETY_EMERGENCY):
+                safety_flags.extend(safety_result["flags"])
                 safety_flags.append("llm_output_blocked_by_safety_agent")
-                log_agent_run(db, "SafetyAgent", status="blocked", mode="groq", user_id=user.id,
-                              duration_ms=int((time.time() - t1) * 1000), detail=f"blocked LLM output flags={flags}")
-                trace.append({"agent": "SafetyAgent", "status": "blocked", "mode": "groq", "detail": "unsafe LLM output replaced with retrieval answer"})
+                log_agent_run(db, "SafetyAgent", status="blocked", mode=provider or "ai", user_id=user.id,
+                              duration_ms=int((time.time() - t_safety) * 1000),
+                              detail=f"blocked LLM output outcome={safety_result['outcome']} layers={safety_result['layers']}")
+                trace.append({"agent": "SafetyAgent", "status": "blocked", "mode": provider or "ai",
+                              "detail": f"unsafe LLM output replaced with retrieval answer ({safety_result['outcome']})",
+                              "duration_ms": int((time.time() - t_safety) * 1000)})
                 mode = "local_retrieval"
                 note = "The AI-generated draft was blocked by the Safety Agent; a deterministic answer from your records is shown instead."
             else:
@@ -857,35 +1071,56 @@ def answer_patient_question(
                     sources_used = cited
                     body = llm_text + _sources_footer(cited, language)
                 else:
-                    # No explicit citation: attach the evidence used by retrieval for this intent.
                     sources_used = det_used
                     body = llm_text + _sources_footer(det_used, language)
                     safety_flags.append("llm_answer_had_no_citations")
                 answer = body
-                mode = "groq"
-                safety_flags.extend(flags)
-                log_agent_run(db, "SafetyAgent", status="ok", mode="groq", user_id=user.id,
-                              duration_ms=int((time.time() - t1) * 1000), detail=f"LLM output checked, flags={flags}")
-                trace.append({"agent": "SafetyAgent", "status": "ok", "mode": "groq", "detail": "output checked"})
-                log_agent_run(db, "PersonalAssistantAgent", status="ok", mode="groq", user_id=user.id,
-                              detail="answer generated with Groq using retrieved context")
+                mode = provider or "groq"
+                safety_flags.extend(safety_result["flags"])
+                log_agent_run(db, "SafetyAgent", status="ok", mode=provider or "ai", user_id=user.id,
+                              duration_ms=int((time.time() - t_safety) * 1000),
+                              detail=f"LLM output checked outcome={safety_result['outcome']} layers={safety_result['layers']}")
+                trace.append({"agent": "SafetyAgent", "status": "ok", "mode": provider or "ai",
+                              "detail": f"output checked: {safety_result['outcome']}",
+                              "duration_ms": int((time.time() - t_safety) * 1000)})
+                log_agent_run(db, "PersonalAssistantAgent", status="ok", mode=mode, user_id=user.id,
+                              detail=f"answer generated with {provider} using retrieved context")
         else:
-            safety_flags.append("groq_unavailable_fallback")
+            safety_flags.append("ai_unavailable_fallback")
             log_agent_run(db, "PersonalAssistantAgent", status="fallback", mode="deterministic", user_id=user.id,
-                          duration_ms=int((time.time() - t1) * 1000), detail=err or "Groq failed; deterministic fallback")
+                          duration_ms=int((time.time() - t1) * 1000),
+                          detail=err or "AI provider failed; deterministic fallback")
+    else:
+        det_safety = safety_verify_output(det_text, run_llm_layer=False)
+        safety_flags.extend(det_safety["flags"])
+        safety_outcome = det_safety["outcome"]
 
+    total_duration = int((time.time() - t0) * 1000)
     log_agent_run(db, "PersonalAssistantAgent", status="ok", mode=mode, user_id=user.id,
-                  duration_ms=int((time.time() - t0) * 1000), detail=f"intent={intent}; mode={mode}")
+                  duration_ms=total_duration, detail=f"intent={intent}; mode={mode}; memory={len(history)}")
+    if mode == "local_retrieval":
+        mode_note = note
+    elif mode == "mockllm":
+        mode_note = note
+    else:
+        mode_note = f"Answer generated by {provider_meta.get('provider') if provider_meta else 'AI'} ({provider_meta.get('model') if provider_meta else 'model'}) from retrieved records, then checked by the Safety Agent."
+        if provider_meta and provider_meta.get("used_fallback"):
+            mode_note += f" Automatic failover used: {' -> '.join(provider_meta.get('providers_tried') or [])}."
     return {
         "answer": answer,
         "sources": [_item_to_source(it) for it in sources_used],
         "mode": mode,
-        "mode_note": note if mode == "local_retrieval" else "Answer generated by Groq from retrieved records, then checked by the Safety Agent.",
+        "mode_note": mode_note,
         "intent": intent,
+        "retrieval_intent": retrieval_info.get("intent") or detect_intent(question),
         "safety_flags": list(dict.fromkeys(safety_flags)),
+        "safety_outcome": safety_outcome,
         "disclaimer": DISCLAIMER_UR if language == "ur" else DISCLAIMER_EN,
         "agent_trace": trace,
         "retrieved_count": len(items),
+        "retrieved_chunks": retrieval_info.get("chunk_count"),
+        "provider_meta": provider_meta,
+        "memory_used": len(history),
         "is_emergency": False,
     }
 
@@ -978,7 +1213,9 @@ def build_doctor_brief(
     safety_flags: list[str] = []
     sources_used = [it for it in items if it["source_type"] in ("profile", "allergy", "condition", "medication", "lab_report", "consultation", "prescription")][:20]
 
-    if groq_available():
+    provider_meta = None
+    if ai_providers.ai_available():
+        t_ai = time.time()
         system = (
             "You are a clinical documentation assistant helping a verified doctor review a patient's authorized records. "
             "Organize the supplied context into a concise structured brief (profile, allergies, conditions, active medications, "
@@ -989,25 +1226,34 @@ def build_doctor_brief(
             "Reply in English. Do not add a disclaimer."
         )
         prompt = f"Patient context items:\n{_context_block(items)}\n\nWrite the clinician review brief."
-        llm_text, err = _groq_chat(system, prompt)
-        flags = safety_check_output(llm_text or "")
-        if llm_text and not any(f in {"possible_dosage_advice", "possible_treatment_direction", "possible_prescription_or_diagnosis", "possible_diagnosis_claim"} for f in flags):
-            cited = set(re.findall(r"\[(R\d+)\]", llm_text))
-            cited_items = [it for it in items if it["ref"] in cited]
-            content = llm_text + _sources_footer(cited_items or sources_used, "en")
-            mode = "groq"
-            safety_flags.extend(flags)
-            if cited_items:
-                sources_used = cited_items
+        llm_text, err, provider_meta = _ai_chat(
+            system, prompt, task="reasoning", db=db, user_id=doctor_user.id, prompt_name="doctor_brief",
+        )
+        if llm_text and provider_meta.get("provider") == ai_providers.MOCK:
+            mode = "deterministic"
+            safety_flags.append("mockllm_mode_deterministic_brief_used")
         elif llm_text:
-            safety_flags.extend(flags)
-            safety_flags.append("llm_output_blocked_by_safety_agent")
+            safety_result = safety_verify_output(llm_text, db=db, user_id=doctor_user.id, run_llm_layer=True)
+            if safety_result["outcome"] not in (SAFETY_BLOCK, SAFETY_EMERGENCY):
+                cited = set(re.findall(r"\[(R\d+)\]", llm_text))
+                cited_items = [it for it in items if it["ref"] in cited]
+                content = llm_text + _sources_footer(cited_items or sources_used, "en")
+                mode = provider_meta.get("provider") or "groq"
+                safety_flags.extend(safety_result["flags"])
+                if cited_items:
+                    sources_used = cited_items
+            else:
+                safety_flags.extend(safety_result["flags"])
+                safety_flags.append("llm_output_blocked_by_safety_agent")
         else:
-            safety_flags.append("groq_unavailable_fallback")
-
-    log_agent_run(db, "DoctorAssistantAgent", status="ok" if mode == "groq" else "deterministic", mode=mode,
-                  user_id=doctor_user.id, duration_ms=int((time.time() - t0) * 1000),
-                  detail="clinician review brief prepared (not stored)")
+            safety_flags.append("ai_unavailable_fallback")
+        log_agent_run(db, "DoctorAssistantAgent", status="ok" if mode != "deterministic" else "deterministic", mode=mode,
+                      user_id=doctor_user.id, duration_ms=int((time.time() - t_ai) * 1000),
+                      detail="clinician review brief prepared (not stored)")
+    else:
+        log_agent_run(db, "DoctorAssistantAgent", status="deterministic", mode=mode,
+                      user_id=doctor_user.id, duration_ms=int((time.time() - t0) * 1000),
+                      detail="clinician review brief prepared (not stored)")
     log_agent_run(db, "SafetyAgent", status="ok" if not safety_flags or "llm_output_blocked_by_safety_agent" not in safety_flags else "blocked",
                   mode="deterministic", user_id=doctor_user.id, detail="brief safety check")
 
@@ -1016,10 +1262,13 @@ def build_doctor_brief(
         "mode": mode,
         "sources": [_item_to_source(it) for it in sources_used],
         "safety_flags": list(dict.fromkeys(safety_flags)),
+        "safety_outcome": "warn" if safety_flags else "pass",
         "disclaimer": "AI-assisted organization of the patient's shared records for clinician review. The treating clinician remains responsible for all clinical decisions.",
         "agent_trace": [
-            {"agent": "DoctorAssistantAgent", "status": "ok", "mode": mode, "detail": f"{len(items)} retrieved item(s) from authorized patient"},
-            {"agent": "SafetyAgent", "status": "ok", "mode": "deterministic", "detail": "output screened; no diagnosis or prescription generated"},
+            {"agent": "DoctorAssistantAgent", "status": "ok", "mode": mode, "detail": f"{len(items)} retrieved item(s) from authorized patient",
+             "duration_ms": int((time.time() - t0) * 1000)},
+            {"agent": "SafetyAgent", "status": "ok", "mode": "deterministic", "detail": "output screened; no diagnosis or prescription generated",
+             "duration_ms": 1},
         ],
         "patient_label": _family_label(ctx),
         "data_gaps": gaps,

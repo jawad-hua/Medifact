@@ -185,4 +185,59 @@ Execution metadata only — **deliberately does not store medical content**. `id
 - Appointment: `requested`, `confirmed`, `completed`, `cancelled`.
 - Adherence: `pending`, `taken`, `missed`, `skipped`.
 - Medication: `active`, `paused`, `completed`, `archived`.
-- AI run: `ok`, `fallback`, `error`, `blocked`; mode `groq`, `deterministic`, `local_retrieval`.
+- AI run: `ok`, `fallback`, `error`, `blocked`; mode `groq`, `gemini`, `mockllm`, `deterministic`, `local_retrieval`.
+- Lab range status: `Low`, `Normal`, `High`, `Unknown` (computed only from the numerical printed reference range).
+- Safety outcomes: `pass`, `warn`, `block`, `emergency`.
+
+## Enhancement upgrade migrations (2026-12-19)
+
+### Additive columns on existing tables
+| Table | New columns |
+| --- | --- |
+| `users` | `failed_login_attempts` (int, default 0), `locked_until` (timestamp), `last_activity_at` (timestamp), `preferred_language` (varchar 10, default `'en'`), `preferences` (JSON) |
+| `medical_documents` | `ocr_confidence` (float) |
+| `prescription_items` | `field_confidence` (JSON), `source_text` (TEXT) |
+| `laboratory_results` | `range_status` (varchar 20) |
+
+### New tables (33 total)
+#### `lab_explanations`
+| Column | Type / notes |
+| --- | --- |
+| `id` | PK UUID |
+| `test_name_normalized` | indexed, not null; unique together with `language` |
+| `language` | `en` / `ur` |
+| `explanation` | TEXT |
+| `source` | `deterministic` / `groq` / `gemini` / `mockllm` |
+| `model` | nullable model id |
+| `created_at`, `updated_at` | timestamps |
+
+#### `llm_logs` (privacy-aware metadata only — no patient text or prompts)
+| Column | Type / notes |
+| --- | --- |
+| `id` | PK UUID |
+| `provider` | `groq` / `gemini` / `mockllm` / `none`, indexed |
+| `model`, `task`, `prompt_name` | model id, `reasoning`/`fast`/`vision`, prompt label |
+| `user_id` | nullable, indexed |
+| `input_tokens`, `output_tokens`, `total_tokens` | nullable integers |
+| `latency_ms` | nullable integer |
+| `status` | `ok` / `error` / `no_provider` |
+| `error_type` | e.g. `quota_exhausted`, `timeout`, `auth_error` |
+| `created_at` | indexed timestamp |
+
+#### `retrieval_chunks` (encrypted BM25 corpus)
+| Column | Type / notes |
+| --- | --- |
+| `id` | PK UUID |
+| `owner_user_id` | FK users ON DELETE CASCADE, indexed |
+| `family_profile_id` | nullable, indexed with owner |
+| `record_id` | FK medical_records ON DELETE CASCADE, nullable, indexed |
+| `source_type`, `source_id` | origin type and id |
+| `label` | non-sensitive display label |
+| `chunk_index` | integer |
+| `encrypted_content` | `enc:v1:` Fernet ciphertext (never plaintext) |
+| `content_hash` | SHA-256 of plaintext chunk for change detection |
+| `token_count` | integer |
+| `created_at` | timestamp |
+
+### Migration mechanism
+`app/migrations.py` runs idempotently at startup after `Base.metadata.create_all`: it creates `schema_migrations`, inspects existing columns, adds missing columns with `ALTER TABLE ... ADD COLUMN`, and records each migration id. New tables are created by `create_all`. Applied automatically on `backend/medifact.db` and fresh databases.

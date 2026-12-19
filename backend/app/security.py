@@ -68,6 +68,42 @@ def _extract_token(request: Request) -> Optional[str]:
     return cookie or None
 
 
+def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def check_account_lock(user: User, now: Optional[datetime] = None) -> None:
+    locked_until = _as_utc(user.locked_until)
+    if locked_until and locked_until > (now or utcnow()):
+        remaining = int((locked_until - (now or utcnow())).total_seconds() // 60) + 1
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Account temporarily locked after too many failed login attempts. Try again in about {remaining} minute(s).",
+        )
+
+
+def register_failed_login(db: Session, user: User, now: Optional[datetime] = None) -> int:
+    now = now or utcnow()
+    if user.locked_until and _as_utc(user.locked_until) <= now:
+        user.locked_until = None
+        user.failed_login_attempts = 0
+    attempts = (user.failed_login_attempts or 0) + 1
+    user.failed_login_attempts = attempts
+    if attempts >= settings.max_failed_login_attempts:
+        user.locked_until = now + timedelta(minutes=settings.lockout_minutes)
+        user.failed_login_attempts = 0
+    db.commit()
+    return attempts
+
+
+def reset_login_attempts(user: User) -> None:
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_activity_at = utcnow()
+
+
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     token = _extract_token(request)
     if not token:
@@ -76,6 +112,17 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = db.get(User, payload.get("sub"))
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account not found or inactive.")
+    now = utcnow()
+    last_activity = _as_utc(user.last_activity_at)
+    idle_limit = timedelta(minutes=max(1, settings.idle_timeout_minutes))
+    if last_activity is not None and now - last_activity > idle_limit:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired due to inactivity. Please sign in again.",
+        )
+    if last_activity is None or (now - last_activity).total_seconds() > 60:
+        user.last_activity_at = now
+        db.commit()
     return user
 
 

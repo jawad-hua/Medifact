@@ -9,7 +9,7 @@ import FamilySelect from "@/components/FamilySelect";
 import { LineChart } from "@/components/charts";
 import type { LabReport } from "@/lib/types";
 import { flagTone, fmtDate, titleCase } from "@/lib/format";
-import { Alert, Badge, Card, EmptyState, ErrorNote, Field, PageHeader, Select, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, ErrorNote, Field, Modal, PageHeader, Select, Spinner } from "@/components/ui";
 
 interface TrendTest {
   test_name: string;
@@ -61,6 +61,40 @@ export default function LabsPage() {
   const [trend, setTrend] = useState<TrendData | null>(null);
   const [trendLoading, setTrendLoading] = useState(false);
   const [trendError, setTrendError] = useState<string | null>(null);
+
+  const [explain, setExplain] = useState<{
+    testName: string;
+    language: "en" | "ur";
+    loading: boolean;
+    error: string | null;
+    data: {
+      test_name: string;
+      language: string;
+      explanation: string;
+      source: string;
+      model: string | null;
+      cached: boolean;
+      disclaimer: string;
+    } | null;
+  } | null>(null);
+
+  async function openExplanation(testName: string, language: "en" | "ur") {
+    setExplain({ testName, language, loading: true, error: null, data: null });
+    try {
+      const res = await apiGet<{
+        test_name: string;
+        language: string;
+        explanation: string;
+        source: string;
+        model: string | null;
+        cached: boolean;
+        disclaimer: string;
+      }>(`/api/patient/labs/explain${qs({ test_name: testName, language, family_profile_id: family || undefined })}`);
+      setExplain({ testName, language, loading: false, error: null, data: res });
+    } catch (e) {
+      setExplain({ testName, language, loading: false, error: errMsg(e), data: null });
+    }
+  }
 
   const loadLabs = useCallback(async () => {
     setLoading(true);
@@ -192,7 +226,8 @@ export default function LabsPage() {
                         <th>Result</th>
                         <th>Unit</th>
                         <th>Reference range</th>
-                        <th>Flag</th>
+                        <th>Flag / range status</th>
+                        <th />
                       </tr>
                     </thead>
                     <tbody>
@@ -203,7 +238,22 @@ export default function LabsPage() {
                           <td>{r.unit || "—"}</td>
                           <td>{r.reference_range || "—"}</td>
                           <td>
-                            {r.abnormal_flag ? <Badge tone={flagTone(r.abnormal_flag)}>{titleCase(r.abnormal_flag)}</Badge> : <span className="text-slate-400">—</span>}
+                            <div className="flex flex-wrap gap-1">
+                              {r.abnormal_flag ? <Badge tone={flagTone(r.abnormal_flag)}>Printed: {titleCase(r.abnormal_flag)}</Badge> : null}
+                              {r.range_status && r.range_status !== "Unknown" ? (
+                                <Badge tone={flagTone(r.range_status)}>Range: {titleCase(r.range_status)}</Badge>
+                              ) : !r.abnormal_flag ? (
+                                <span className="text-slate-400">—</span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap text-right">
+                            <button
+                              onClick={() => openExplanation(r.test_name, "en")}
+                              className="text-xs font-medium text-teal-700 hover:underline"
+                            >
+                              Explain
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -289,6 +339,57 @@ export default function LabsPage() {
           </Card>
         </div>
       </div>
+
+      {explain && (
+        <Modal
+          open
+          onClose={() => setExplain(null)}
+          title={`Explain: ${explain.testName}`}
+          wide
+          footer={
+            <>
+              <div className="mr-auto flex gap-1.5">
+                <Button size="xs" variant={explain.language === "en" ? "teal" : "secondary"} onClick={() => openExplanation(explain.testName, "en")} loading={explain.loading && explain.language === "en"}>
+                  English
+                </Button>
+                <Button size="xs" variant={explain.language === "ur" ? "teal" : "secondary"} onClick={() => openExplanation(explain.testName, "ur")} loading={explain.loading && explain.language === "ur"}>
+                  اردو
+                </Button>
+              </div>
+              <Button variant="secondary" onClick={() => setExplain(null)}>
+                Close
+              </Button>
+            </>
+          }
+        >
+          {explain.loading ? (
+            <Spinner label="Preparing explanation…" />
+          ) : explain.error ? (
+            <Alert tone="error">{explain.error}</Alert>
+          ) : explain.data ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="teal">{explain.data.language === "ur" ? "اردو" : "English"}</Badge>
+                <Badge tone={explain.data.cached ? "green" : "slate"}>
+                  {explain.data.cached ? "Cached explanation" : "Generated and cached"}
+                </Badge>
+                <Badge tone="navy">Source: {explain.data.source}</Badge>
+                {explain.data.model && <span className="text-[11px] text-slate-400">{explain.data.model}</span>}
+              </div>
+              <div
+                className={`whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-sm leading-relaxed text-navy-900 ${explain.data.language === "ur" ? "text-right" : ""}`}
+                dir={explain.data.language === "ur" ? "rtl" : "ltr"}
+              >
+                {explain.data.explanation}
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-500">{explain.data.disclaimer}</p>
+              <p className="text-[10px] text-slate-400">
+                Explanations are cached per test and language to avoid repeated AI calls. Only your own verified result values are used.
+              </p>
+            </div>
+          ) : null}
+        </Modal>
+      )}
     </div>
   );
 }

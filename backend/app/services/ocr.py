@@ -1,19 +1,28 @@
-"""OCR / text extraction adapter.
+"""OCR / text extraction adapter with preprocessing, dual verification and vision fallback.
 
-PDFs with an embedded text layer are read with PyMuPDF (no external binary needed).
-Images and scanned PDFs use Tesseract through pytesseract when the Tesseract binary
-is installed. When it is not installed the function reports that clearly instead of
-failing silently - the patient can still paste/correct text manually.
+Pipeline:
+  * PDFs with an embedded text layer are read locally with PyMuPDF (no external binary).
+  * Images and scanned PDFs run OpenCV preprocessing (grayscale, resize, denoise,
+    deskew, adaptive threshold) and Tesseract OCR on both the original and processed
+    images (dual OCR verification). The higher-confidence transcription is selected.
+  * When OCR confidence is below 55% (configurable) or the extracted text is
+    insufficient, the configured vision model is used as a fallback (Groq -> Gemini).
+  * When no OCR binary and no AI provider is configured, the upload is still stored
+    safely and reported clearly so the patient can enter details manually.
 """
-import base64
+from __future__ import annotations
+
 import io
 import shutil
+from difflib import SequenceMatcher
 from pathlib import Path
+from typing import Optional
 
 from ..config import settings
+from . import ai_providers
 
 MAX_VISION_PAGES = 8
-GROQ_VISION_PROMPT = """Transcribe all readable text from this medical document image.
+VISION_PROMPT = """Transcribe all readable text from this medical document image.
 Return only the transcribed text, preserving line breaks, medicine names, strengths, dates, units and numbers exactly.
 Do not summarize, diagnose, prescribe, explain or invent anything. If part of the image is unreadable, omit it."""
 
@@ -28,6 +37,21 @@ def ocr_engine_available() -> bool:
     return tesseract_command() is not None
 
 
+def preprocessing_available() -> bool:
+    try:
+        import cv2  # noqa: F401
+        import numpy  # noqa: F401
+
+        return True
+    except Exception:
+        return False
+
+
+def groq_vision_available() -> bool:
+    # Backwards compatible name: vision is available through the provider chain.
+    return ai_providers.ai_available()
+
+
 def _run_tesseract(image) -> str:
     import pytesseract
 
@@ -38,15 +62,131 @@ def _run_tesseract(image) -> str:
     try:
         return pytesseract.image_to_string(image, lang=settings.ocr_lang) or ""
     except Exception:
-        # Configured language pack may be missing; retry with English.
         try:
             return pytesseract.image_to_string(image, lang="eng") or ""
         except Exception:
             return ""
 
 
-def groq_vision_available() -> bool:
-    return bool(settings.groq_api_key)
+def _ocr_with_confidence(image) -> tuple[str, Optional[float]]:
+    """Run Tesseract and return (text, confidence 0..1). Reconstructs lines from word data."""
+    import pytesseract
+    from pytesseract import Output
+
+    cmd = tesseract_command()
+    if not cmd:
+        return "", None
+    pytesseract.pytesseract.tesseract_cmd = cmd
+    lang = settings.ocr_lang or "eng"
+    try:
+        data = pytesseract.image_to_data(image, lang=lang, output_type=Output.DICT)
+    except Exception:
+        try:
+            data = pytesseract.image_to_data(image, lang="eng", output_type=Output.DICT)
+        except Exception:
+            text = _run_tesseract(image)
+            return text.strip(), None
+
+    n = len(data.get("text", []))
+    lines: dict[tuple[int, int, int], list[str]] = {}
+    weighted_sum = 0.0
+    weight = 0.0
+    for i in range(n):
+        raw = (data["text"][i] or "").strip()
+        if not raw:
+            continue
+        try:
+            conf = float(data["conf"][i])
+        except (TypeError, ValueError):
+            conf = -1.0
+        key = (int(data.get("block_num", [0] * n)[i]), int(data.get("par_num", [0] * n)[i]),
+               int(data.get("line_num", [0] * n)[i]))
+        lines.setdefault(key, []).append(raw)
+        if conf >= 0:
+            weighted_sum += (conf / 100.0) * max(1, len(raw))
+            weight += max(1, len(raw))
+    text = "\n".join(" ".join(words) for _, words in sorted(lines.items())).strip()
+    confidence = round(weighted_sum / weight, 4) if weight else None
+    return text, confidence
+
+
+def preprocess_image_for_ocr(image) -> tuple[object, list[str]]:
+    """OpenCV preprocessing: grayscale, resize, denoise, deskew, adaptive threshold.
+
+    Returns (PIL image, list of applied steps). Falls back to the original image
+    if OpenCV is unavailable or processing fails.
+    """
+    steps: list[str] = []
+    try:
+        import cv2
+        import numpy as np
+        from PIL import Image
+
+        rgb = image.convert("RGB") if image.mode != "RGB" else image
+        arr = np.array(rgb)
+        gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+        steps.append("grayscale")
+
+        h, w = gray.shape[:2]
+        max_dim = 2600
+        if w < 1500:
+            scale = 1500.0 / max(1, w)
+            new_w, new_h = int(w * scale), int(h * scale)
+            if max(new_w, new_h) <= max_dim:
+                gray = cv2.resize(gray, (new_w, new_h), interpolation=cv2.INTER_CUBIC)
+                steps.append("resize")
+        elif max(h, w) > max_dim:
+            scale = max_dim / float(max(h, w))
+            gray = cv2.resize(gray, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+            steps.append("resize")
+
+        try:
+            denoised = cv2.fastNlMeansDenoising(gray, None, h=10, templateWindowSize=7, searchWindowSize=21)
+            gray = denoised
+            steps.append("denoise")
+        except Exception:
+            gray = cv2.GaussianBlur(gray, (3, 3), 0)
+            steps.append("denoise_blur")
+
+        try:
+            # Deskew using the minimum-area rectangle around dark text pixels.
+            _, inv = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+            coords = np.column_stack(np.where(inv > 0))
+            if coords.size:
+                angle = cv2.minAreaRect(coords)[-1]
+                if angle < -45:
+                    angle = -(90 + angle)
+                else:
+                    angle = -angle
+                # minAreaRect angle can be near 90 for upright text; normalise to small skew.
+                if angle > 45:
+                    angle -= 90
+                elif angle < -45:
+                    angle += 90
+                if 0.4 <= abs(angle) <= 15:
+                    ch, cw = gray.shape[:2]
+                    matrix = cv2.getRotationMatrix2D((cw / 2.0, ch / 2.0), angle, 1.0)
+                    gray = cv2.warpAffine(gray, matrix, (cw, ch), flags=cv2.INTER_CUBIC,
+                                          borderMode=cv2.BORDER_REPLICATE)
+                    steps.append("deskew")
+        except Exception:
+            pass
+
+        try:
+            # Light denoise before threshold to improve binarisation quality.
+            gray = cv2.medianBlur(gray, 3)
+            thresholded = cv2.adaptiveThreshold(
+                gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 15
+            )
+            steps.append("adaptive_threshold")
+            processed = thresholded
+        except Exception:
+            processed = gray
+            steps.append("threshold_fallback")
+
+        return Image.fromarray(processed), steps
+    except Exception:
+        return image, steps
 
 
 def _jpeg_bytes(image) -> bytes:
@@ -54,6 +194,7 @@ def _jpeg_bytes(image) -> bytes:
 
     if image.mode not in ("RGB", "L"):
         image = image.convert("RGB")
+    image = image.copy()
     image.thumbnail((1800, 1800))
     out = io.BytesIO()
     image.save(out, format="JPEG", quality=85, optimize=True)
@@ -67,66 +208,98 @@ def _image_jpeg(path: Path) -> bytes:
         return _jpeg_bytes(img)
 
 
-def _pdf_page_jpegs(doc) -> tuple[list[bytes], int]:
+def _pdf_page_images(doc) -> tuple[list, int]:
     from PIL import Image
 
-    images: list[bytes] = []
+    images = []
     total_pages = doc.page_count
     for index, page in enumerate(doc):
         if index >= MAX_VISION_PAGES:
             break
-        pix = page.get_pixmap(dpi=160)
-        with Image.open(io.BytesIO(pix.tobytes("png"))) as img:
-            images.append(_jpeg_bytes(img))
+        pix = page.get_pixmap(dpi=200)
+        images.append(Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB"))
     return images, total_pages
 
 
-def _groq_vision_text(images: list[bytes]) -> tuple[str, str | None]:
-    if not images:
-        return "", "No image data to read."
-    if not groq_vision_available():
-        return "", "GROQ_API_KEY is not configured."
-    try:
-        from groq import Groq
-
-        client = Groq(api_key=settings.groq_api_key, timeout=settings.groq_timeout_seconds)
-        content: list[dict] = [{"type": "text", "text": GROQ_VISION_PROMPT}]
-        for image_bytes in images[:3]:
-            encoded = base64.b64encode(image_bytes).decode("ascii")
-            content.append({
-                "type": "image_url",
-                "image_url": {"url": f"data:image/jpeg;base64,{encoded}"},
-            })
-        resp = client.chat.completions.create(
-            model=settings.groq_vision_model,
-            messages=[{"role": "user", "content": content}],
-            temperature=0,
-            max_completion_tokens=4096,
-        )
-        text = (resp.choices[0].message.content or "").strip()
-        if not text:
-            return "", "Groq vision returned no readable text."
-        return text, None
-    except Exception as exc:
-        return "", f"Groq vision failed: {type(exc).__name__}"
+def _vision_text(images_jpeg: list[bytes], *, db=None, user_id: Optional[str] = None,
+                 prompt_name: str = "ocr_vision") -> dict:
+    if not images_jpeg:
+        return {"text": "", "provider": None, "model": None, "error": "No image data to read.", "meta": {}}
+    if not ai_providers.ai_available():
+        return {"text": "", "provider": None, "model": None, "error": "No vision provider is configured.", "meta": {}}
+    result = ai_providers.generate(
+        "vision",
+        VISION_PROMPT,
+        "Transcribe the attached medical document image exactly as written.",
+        images=images_jpeg, json_mode=False, prompt_name=prompt_name, db=db, user_id=user_id,
+    )
+    if result.ok:
+        return {"text": result.text, "provider": result.provider, "model": result.model, "error": None,
+                "meta": result.meta()}
+    return {"text": "", "provider": result.provider, "model": result.model,
+            "error": result.error_type or "vision_failed", "meta": result.meta()}
 
 
-def _groq_vision_pages(images: list[bytes]) -> tuple[str, list[str]]:
-    parts: list[str] = []
-    errors: list[str] = []
-    for offset in range(0, len(images), 3):
-        text, error = _groq_vision_text(images[offset:offset + 3])
-        if text:
-            parts.append(text)
-        elif error:
-            errors.append(error)
-    return "\n\n".join(parts).strip(), errors
+def _dual_ocr(image) -> dict:
+    """Compare OCR on original vs preprocessed images."""
+    original_text, original_conf = _ocr_with_confidence(image)
+    processed_img, steps = preprocess_image_for_ocr(image)
+    processed_text, processed_conf = _ocr_with_confidence(processed_img)
+
+    def norm(s: str) -> str:
+        return " ".join((s or "").split()).lower()
+
+    similarity = None
+    if original_text and processed_text:
+        similarity = round(SequenceMatcher(None, norm(original_text), norm(processed_text)).ratio(), 3)
+    if similarity is None:
+        agreement = "insufficient_text"
+    elif similarity >= 0.9:
+        agreement = "high"
+    elif similarity >= 0.7:
+        agreement = "moderate"
+    else:
+        agreement = "low"
+
+    def _rank(text: str, conf: Optional[float]) -> tuple[int, float, int]:
+        return (1 if (text or "").strip() else 0, conf if conf is not None else 0.0, len(text or ""))
+
+    if _rank(processed_text, processed_conf) >= _rank(original_text, original_conf) and processed_text.strip():
+        selected_text, selected_conf, selected_source = processed_text, processed_conf, "processed"
+    elif original_text.strip():
+        selected_text, selected_conf, selected_source = original_text, original_conf, "original"
+    else:
+        selected_text, selected_conf, selected_source = "", None, "none"
+
+    return {
+        "text": selected_text.strip(),
+        "confidence": selected_conf,
+        "similarity": similarity,
+        "agreement": agreement,
+        "selected": selected_source,
+        "preprocessing": steps,
+        "original": {"confidence": original_conf, "char_count": len(original_text.strip()),
+                     "text": original_text.strip()[:4000]},
+        "processed": {"confidence": processed_conf, "char_count": len(processed_text.strip()),
+                      "text": processed_text.strip()[:4000]},
+        "verified_by_dual_ocr": bool(original_text.strip() and processed_text.strip() and agreement in ("high", "moderate")),
+    }
 
 
-def extract_text_from_file(path: Path | str, mime: str) -> dict:
+def _confidence_insufficient(confidence: Optional[float], text: str) -> bool:
+    if len((text or "").strip()) < settings.ocr_min_text_chars:
+        return True
+    if confidence is not None and confidence < settings.ocr_min_confidence:
+        return True
+    return False
+
+
+def extract_text_from_file(path: Path | str, mime: str, *, db=None, user_id: Optional[str] = None) -> dict:
     path = Path(path)
-    result = {"text": "", "method": "none", "pages": None, "warning": None}
+    result: dict = {"text": "", "method": "none", "pages": None, "warning": None,
+                    "confidence": None, "ocr_meta": {}}
     ext = path.suffix.lower()
+
     if ext == ".pdf" or mime == "application/pdf":
         try:
             import fitz  # PyMuPDF
@@ -140,84 +313,145 @@ def extract_text_from_file(path: Path | str, mime: str) -> dict:
             if len(text) >= 20:
                 result["text"] = text
                 result["method"] = "pdf_text_layer"
+                result["confidence"] = None
+                result["ocr_meta"] = {"method": "pdf_text_layer", "pages": doc.page_count,
+                                      "text_layer": True}
                 doc.close()
                 return result
-            # Scanned PDF: use Groq vision first, then local Tesseract OCR.
-            if groq_vision_available():
-                page_images, total_pages = _pdf_page_jpegs(doc)
-                vision_text, _ = _groq_vision_pages(page_images)
-                if vision_text:
-                    result["text"] = vision_text
-                    result["method"] = "pdf_groq_vision"
-                    doc.close()
-                    if total_pages > len(page_images):
-                        result["warning"] = (
-                            f"Read the first {len(page_images)} of {total_pages} pages with Groq vision."
-                        )
-                    return result
-            if ocr_engine_available():
-                ocr_parts = []
-                for page in doc:
-                    pix = page.get_pixmap(dpi=200)
-                    from PIL import Image
 
-                    img = Image.open(io.BytesIO(pix.tobytes("png")))
-                    ocr_parts.append(_run_tesseract(img))
-                ocr_text = "\n".join(ocr_parts).strip()
-                if ocr_text:
-                    result["text"] = ocr_text
-                    result["method"] = "pdf_tesseract_ocr"
-                    doc.close()
-                    return result
+            page_images, total_pages = _pdf_page_images(doc)
             doc.close()
+            result["method"] = "pdf_no_text"
+
+            ocr_meta: dict = {"pages": total_pages, "rendered_pages": len(page_images)}
+            best_text = ""
+            confidences: list[float] = []
+            dual_pages: list[dict] = []
+            if ocr_engine_available() and page_images:
+                for img in page_images:
+                    dual = _dual_ocr(img)
+                    dual_pages.append({
+                        "selected": dual["selected"], "confidence": dual["confidence"],
+                        "similarity": dual["similarity"], "agreement": dual["agreement"],
+                        "preprocessing": dual["preprocessing"],
+                    })
+                    if dual["text"]:
+                        best_text += ("\n" if best_text else "") + dual["text"]
+                    if dual["confidence"] is not None:
+                        confidences.append(dual["confidence"])
+                avg_conf = round(sum(confidences) / len(confidences), 4) if confidences else None
+                ocr_meta["dual_ocr"] = {
+                    "pages": dual_pages,
+                    "average_confidence": avg_conf,
+                    "verified_by_dual_ocr": any(p.get("agreement") in ("high", "moderate") for p in dual_pages),
+                }
+                if best_text.strip():
+                    result["text"] = best_text.strip()
+                    result["method"] = "pdf_tesseract_dual_ocr"
+                    result["confidence"] = avg_conf
+                result["ocr_meta"] = ocr_meta
+
+            if _confidence_insufficient(result["confidence"], result["text"]) and ai_providers.ai_available() and page_images:
+                jpegs = [_jpeg_bytes(img) for img in page_images]
+                vision = _vision_text(jpegs, db=db, user_id=user_id, prompt_name="ocr_pdf_vision_fallback")
+                if vision["text"]:
+                    ocr_meta["vision_fallback"] = {
+                        "used": True, "reason": "low_ocr_confidence_or_insufficient_text",
+                        "provider": vision["provider"], "model": vision["model"],
+                        "meta": vision.get("meta"),
+                    }
+                    result["text"] = vision["text"]
+                    result["method"] = f"pdf_{vision['provider']}_vision_fallback"
+                    result["confidence"] = None
+                    result["ocr_meta"] = ocr_meta
+                    if total_pages > len(page_images):
+                        result["warning"] = f"Read the first {len(page_images)} of {total_pages} pages with vision."
+                    return result
+
+            if result["text"].strip():
+                if _confidence_insufficient(result["confidence"], result["text"]):
+                    result["warning"] = (
+                        "OCR confidence was low and no vision model was available. "
+                        "Please check the extracted text carefully or enter details manually."
+                    )
+                if total_pages > len(page_images):
+                    result["warning"] = (
+                        f"Read the first {len(page_images)} of {total_pages} pages."
+                    )
+                result["ocr_meta"] = ocr_meta
+                return result
+
             result["warning"] = (
                 "This PDF appears to be a scanned image without a readable text layer. "
                 "You can enter or correct the details manually."
             )
+            result["ocr_meta"] = ocr_meta
             return result
-        except Exception:  # corrupted PDF etc.
+        except Exception:
             result["warning"] = (
                 "This PDF could not be read automatically. You can enter or correct the details manually."
             )
             return result
 
-    # Image files
     if ext in {".jpg", ".jpeg", ".png"} or mime.startswith("image/"):
         result["pages"] = 1
-        if groq_vision_available():
+        try:
+            from PIL import Image
+
+            with Image.open(path) as img:
+                img.load()
+                pil = img.convert("RGB") if img.mode not in ("RGB", "L") else img.copy()
+        except Exception:
+            result["warning"] = "This image could not be opened. You can enter or correct the details manually."
+            return result
+
+        ocr_meta: dict = {}
+        if ocr_engine_available():
+            dual = _dual_ocr(pil)
+            ocr_meta["dual_ocr"] = {
+                "selected": dual["selected"], "confidence": dual["confidence"],
+                "similarity": dual["similarity"], "agreement": dual["agreement"],
+                "preprocessing": dual["preprocessing"],
+                "verified_by_dual_ocr": dual["verified_by_dual_ocr"],
+                "original": {"confidence": dual["original"]["confidence"], "char_count": dual["original"]["char_count"]},
+                "processed": {"confidence": dual["processed"]["confidence"], "char_count": dual["processed"]["char_count"]},
+            }
+            if dual["text"]:
+                result["text"] = dual["text"]
+                result["method"] = "tesseract_dual_ocr"
+                result["confidence"] = dual["confidence"]
+            result["ocr_meta"] = ocr_meta
+
+        if _confidence_insufficient(result["confidence"], result["text"]) and ai_providers.ai_available():
             try:
-                jpeg = _image_jpeg(path)
-                text, _ = _groq_vision_text([jpeg])
-                if text:
-                    result["text"] = text
-                    result["method"] = "groq_vision"
+                vision = _vision_text([_jpeg_bytes(pil)], db=db, user_id=user_id, prompt_name="ocr_image_vision_fallback")
+                if vision["text"]:
+                    ocr_meta["vision_fallback"] = {
+                        "used": True, "reason": "low_ocr_confidence_or_insufficient_text",
+                        "provider": vision["provider"], "model": vision["model"], "meta": vision.get("meta"),
+                        "ocr_confidence": result["confidence"],
+                    }
+                    result["text"] = vision["text"]
+                    result["method"] = f"{vision['provider']}_vision_fallback"
+                    result["confidence"] = None
+                    result["ocr_meta"] = ocr_meta
                     return result
             except Exception:
                 pass
-        if ocr_engine_available():
-            try:
-                from PIL import Image
 
-                with Image.open(path) as img:
-                    if img.mode not in ("RGB", "L"):
-                        img = img.convert("RGB")
-                    text = _run_tesseract(img).strip()
-                if text:
-                    result["text"] = text
-                    result["method"] = "tesseract_ocr"
-                else:
-                    result["warning"] = (
-                        "No readable text was detected. Please review and enter the details manually."
-                    )
-                return result
-            except Exception:
+        if result["text"].strip():
+            if _confidence_insufficient(result["confidence"], result["text"]):
                 result["warning"] = (
-                    "This image could not be read automatically. You can enter or correct the details manually."
+                    "OCR confidence was low and no vision model was available. "
+                    "Please verify the extracted text against the original image."
                 )
-                return result
+            result["ocr_meta"] = ocr_meta
+            return result
+
         result["warning"] = (
             "This image could not be read automatically. You can enter or correct the details manually."
         )
+        result["ocr_meta"] = ocr_meta
         return result
 
     result["warning"] = "Unsupported file type for text extraction."
@@ -225,10 +459,18 @@ def extract_text_from_file(path: Path | str, mime: str) -> dict:
 
 
 def ocr_status() -> dict:
+    status = ai_providers.ai_status()
     return {
-        "groq_vision_available": groq_vision_available(),
+        "groq_vision_available": ai_providers.ai_available(),
+        "gemini_vision_available": ai_providers.gemini_configured() or ai_providers.groq_configured() or ai_providers.mock_enabled(),
         "tesseract_available": ocr_engine_available(),
+        "opencv_preprocessing_available": preprocessing_available(),
+        "dual_ocr_verification": True,
+        "min_confidence_threshold": settings.ocr_min_confidence,
+        "vision_fallback_enabled": ai_providers.ai_available(),
+        "ai_provider_mode": status["ai_mode"],
         "pdf_text_supported": True,
-        "note": "PDF text layers are read locally. Images and scanned PDFs use Groq vision when configured, "
-                "with Tesseract OCR as a fallback.",
+        "note": "PDF text layers are read locally. Images and scanned PDFs use OpenCV preprocessing + dual Tesseract OCR "
+                "(when installed), with Groq/Gemini vision fallback when OCR confidence is below "
+                f"{int(settings.ocr_min_confidence * 100)}% or text is insufficient.",
     }

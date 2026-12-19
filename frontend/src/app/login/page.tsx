@@ -84,11 +84,12 @@ function LoginInner() {
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-navy-50 via-slate-50 to-white">
       <header className="px-4 py-5 sm:px-6">
-        <Link href="/" className="inline-flex items-center gap-2 text-navy-900">
-          <span className="rounded-lg bg-teal-600 p-1.5 text-white">
-            <HeartPulse className="h-4 w-4" />
+        <Link href="/" className="inline-flex items-center gap-2.5 text-navy-900">
+          <img src="/logo.png" alt="MediFact AI logo" className="h-10 w-10 rounded-xl object-contain" />
+          <span>
+            <span className="block text-sm font-semibold leading-tight">MediFact AI</span>
+            <span className="block text-[10px] uppercase tracking-[0.14em] text-slate-400">Patient &amp; Doctor Portal</span>
           </span>
-          <span className="text-sm font-semibold">MediFact AI</span>
         </Link>
       </header>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pb-14 sm:px-0">

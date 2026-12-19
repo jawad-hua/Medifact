@@ -128,3 +128,38 @@ Common problems and fixes for local development on Windows (PowerShell) and for 
 - Before any real use, change `SECRET_KEY` and `ADMIN_API_KEY`, set `ALLOW_DEV_LOGIN=false`, serve behind HTTPS, and set `FRONTEND_URL`/`CORS_ORIGINS` accordingly. See [SECURITY.md](SECURITY.md).
 - Do not commit `.env`, `backend/medifact.db`, `backend/storage/`, or `.venv/`.
 - SQLite is single-process friendly; for multiple workers or production, switch `DATABASE_URL` to PostgreSQL and add migrations.
+
+## Enhancement feature notes
+
+### OCR / OpenCV / Tesseract / vision fallback
+- Install `opencv-python-headless` (in `requirements.txt`) for preprocessing. If Tesseract is not on PATH, set `TESSERACT_CMD`; otherwise configured Groq/Gemini vision models perform fallback transcription.
+- Vision fallback runs when OCR confidence is below `OCR_MIN_CONFIDENCE` (default 0.55) or extracted text is shorter than `OCR_MIN_TEXT_CHARS` (default 20). If no provider is configured, uploads are stored and clearly flagged for manual entry.
+
+### AI providers / MockLLM
+- `AI_MODE=auto` uses Groq then Gemini then deterministic fallback. Set `GROQ_API_KEY` and/or `GEMINI_API_KEY`; override models with `GROQ_REASONING_MODEL`, `GROQ_FAST_MODEL`, `GROQ_VISION_MODEL` and the Gemini equivalents.
+- `AI_MODE=mock` enables the labelled MockLLM development mode (no real AI calls). The UI and API responses show `mockllm`; deterministic retrieval answers are used.
+- If quota is exhausted, check `/api/ai/agents/status` (`failover` / `provider_chain`) and `llm_logs` for `error_type=quota_exhausted`. No patient text is stored in logs.
+
+### Quota/429 or provider failures
+- Automatic failover should keep the app working. If both providers fail, answers fall back to deterministic retrieval and extraction falls back to deterministic parsers. No saved medical records depend on AI providers being online.
+
+### Encrypted retrieval chunks after changing SECRET_KEY
+- Old `retrieval_chunks` ciphertext cannot be decrypted with a new key. They are automatically rebuilt (and re-encrypted) on the next `/api/patient/search` or assistant request. To force, delete rows for the owner or leave them; they are replaced by the sync step.
+
+### Duplicate upload (409)
+- The upload page shows a duplicate warning with an "Upload anyway" option (submits `force=true`). Use `/api/patient/records/check-duplicate` to inspect the existing record. Duplicate detection is scoped to the owner + selected family profile.
+
+### File upload rejected
+- Only JPG, JPEG, PNG and PDF are accepted; content is validated by magic bytes, not just the filename. Maximum size is 10 MB (`MAX_UPLOAD_MB`). A PNG renamed to `.pdf` is intentionally rejected.
+
+### Account lock / idle timeout
+- After 5 consecutive failed login attempts the account is locked for 5 minutes (`MAX_FAILED_LOGIN_ATTEMPTS`, `LOCKOUT_MINUTES`). Sessions time out after 30 minutes of inactivity (`IDLE_TIMEOUT_MINUTES`); sign in again to continue.
+
+### Urdu PDF rendering
+- The PDF generator searches for an Arabic-capable font (Arial/Tahoma/Segoe UI on Windows; Noto/DejaVu on Linux). Set `URDU_FONT_PATH` to a TTF that supports Urdu/Arabic script if none is found. Optional `arabic-reshaper` + `python-bidi` improve shaping when installed; a built-in presentation-forms fallback is used otherwise.
+
+### Calendar .ics
+- Download from `/patient/calendar` or `/api/medications/calendar.ics?days=90`. Only active schedules with explicit times are included; times are Asia/Karachi (PKT). Unrecorded doses are auto-marked missed 3 hours after the scheduled time (unless the schedule was created after that dose was due).
+
+### Navigating new pages
+- Sidebar is grouped and collapsible (state stored in `localStorage` under `medifact_sidebar_collapsed`). On mobile use the menu button; Escape closes the drawer. Every sidebar link has a corresponding functional page validated by `backend/tests/test_frontend_routes.py`.

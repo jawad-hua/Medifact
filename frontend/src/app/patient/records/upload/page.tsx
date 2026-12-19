@@ -28,16 +28,22 @@ export default function UploadRecordPage() {
   const [family, setFamily] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [duplicateMessage, setDuplicateMessage] = useState<string | null>(null);
   const [result, setResult] = useState<UploadResult | null>(null);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(e: React.FormEvent | null, force = false) {
+    e?.preventDefault();
     if (!file) {
       setError("Please choose a PDF or image file first.");
       return;
     }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("File exceeds the 10 MB upload limit. Please compress the image or PDF and try again.");
+      return;
+    }
     setBusy(true);
     setError(null);
+    setDuplicateMessage(null);
     try {
       const fd = new FormData();
       fd.append("file", file);
@@ -45,11 +51,17 @@ export default function UploadRecordPage() {
       if (title.trim()) fd.append("title", title.trim());
       if (docDate) fd.append("document_date", docDate);
       if (family) fd.append("family_profile_id", family);
+      if (force) fd.append("force", "true");
       const res = await api<UploadResult>("/api/patient/records/upload", { method: "POST", body: fd });
       setResult(res);
       router.push(`/patient/records/${res.id}`);
     } catch (err) {
-      setError(errMsg(err));
+      const status = (err as { status?: number }).status;
+      if (status === 409) {
+        setDuplicateMessage(errMsg(err));
+      } else {
+        setError(errMsg(err));
+      }
       setBusy(false);
     }
   }
@@ -82,11 +94,25 @@ export default function UploadRecordPage() {
           {error}
         </Alert>
       )}
+      {duplicateMessage && (
+        <Alert tone="warn" title="Possible duplicate document" className="mb-4">
+          <p>{duplicateMessage}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button variant="secondary" size="xs" onClick={() => submit(null, true)} loading={busy}>
+              Upload anyway (keep another copy)
+            </Button>
+            <Link href="/patient/records" className="btn-base border border-slate-300 bg-white px-2.5 py-1 text-xs text-navy-900 hover:bg-slate-50">
+              View existing records
+            </Link>
+          </div>
+        </Alert>
+      )}
 
-      <form onSubmit={submit}>
+      <form onSubmit={(e) => submit(e)}>
         <Card>
           <div className="space-y-4">
-            <Field label="Document file (PDF, JPG or PNG, up to 15 MB)" required>
+            <Field label="Document file (PDF, JPG or PNG, up to 10 MB)" required>
+              <input type="hidden" aria-hidden="true" />
               <div
                 className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-7 text-center transition hover:border-teal-500 hover:bg-teal-50/40"
                 onClick={() => fileRef.current?.click()}
@@ -106,7 +132,7 @@ export default function UploadRecordPage() {
                 ) : (
                   <>
                     <p className="text-sm font-medium text-navy-900">Click to choose a file or drag &amp; drop here</p>
-                    <p className="mt-0.5 text-xs text-slate-500">PDF · JPG · JPEG · PNG</p>
+                    <p className="mt-0.5 text-xs text-slate-500">PDF · JPG · JPEG · PNG · max 10 MB · file content is verified</p>
                   </>
                 )}
                 <input

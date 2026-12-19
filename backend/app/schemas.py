@@ -301,3 +301,8 @@ class AIAskRequest(BaseModel):
 
 class AccountDeleteRequest(BaseModel):
     confirm: Literal["DELETE"]
+
+
+class PatientPreferencesUpdate(BaseModel):
+    preferred_language: Optional[Literal["en", "ur"]] = None
+    preferences: Optional[dict[str, Any]] = None

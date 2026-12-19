@@ -96,3 +96,36 @@ The pytest suite (`backend/tests/`) covers safety and AI behavior, including:
 - Local retrieval answers are intentionally conservative and rule-based; richer natural-language answers require Groq.
 - Emergency detection is keyword/phrase based and cannot catch every phrasing or language; the UI always includes the general "not a medical device" disclaimer and encourages urgent care when in doubt.
 - No formal clinical validation study has been performed. This is not a regulated medical device.
+
+## 11. Enhancement upgrade (2026-12-19)
+
+### OCR & extraction safety
+- **Preprocessing** (OpenCV grayscale/resize/denoise/deskew/adaptive threshold) is applied only to a derived image; the original uploaded file is preserved untouched.
+- **Dual OCR verification** compares original vs processed transcriptions (confidence + similarity/agreement) and selects the higher-confidence text; low confidence (<55% default) or insufficient text triggers the configured **vision fallback** (Groq → Gemini). If no vision provider is available, low-confidence text is still clearly flagged for manual verification.
+- **Field-level confidence and source text:** each extracted prescription medicine includes numeric per-field confidence scores and the original source line; verified prescription items persist `field_confidence` and `source_text` so the patient can audit what was extracted.
+- **Pakistani notation:** `1+0+1`, BD, TDS, SOS, HS, `5/7`, `1/52`, `1/12` and Roman Urdu/Urdu instructions are parsed as informational hints only. Parsed schedules are **never** auto-created; medication schedules still require verified prescription data plus explicit patient confirmation of slots/times.
+- **Lab printed range:** `range_status` (`Low`/`Normal`/`High`/`Unknown`) is computed **only** from the numerical reference range printed on the report. Printed flags are preserved separately; neither is presented as a diagnosis.
+- **Lab explanations:** cached per test + language; deterministic explanations are always available. AI explanations are screened by the output safety rules before use.
+
+### Multi-layer output safety
+- Layer 1 deterministic rules screen for dosage advice, treatment direction, prescription/diagnosis claims (existing patterns).
+- Layer 2 optional LLM verifier classifies draft output as `pass` / `warn` / `block`; it can only escalate severity and cannot override a deterministic block.
+- Emergency detection (Layer 0) short-circuits before generation with outcome `emergency`.
+- Outcomes are returned as `safety_outcome` (`pass`, `warn`, `block`, `emergency`); blocked drafts are replaced with the deterministic record-retrieval answer.
+
+### Emergency detection expanded
+- English, Urdu script and **Roman Urdu** emergency phrases are detected (e.g., `seene mein dard`, `saans nahi aa rahi`, `dil ka dora`, `behosh`, `khudkushi`, `zeher`, `falaaj`, `khoon beh raha`).
+- Escalation guidance always includes **Rescue 1122** in Pakistan and adds Roman Urdu guidance when Roman Urdu is detected. No AI generation occurs on emergency paths.
+
+### Grounded retrieval & conversation memory
+- Intent detection combines with explicit SQL retrieval and BM25 ranking over encrypted chunks; only the authenticated owner's (or owned family profile's) records are searched.
+- Conversation memory uses the previous **6 turns** (12 messages) for follow-up context; deterministic pronoun follow-ups can reuse the previous question. Memory is scoped to the user's own conversation.
+
+### Provider failover, MockLLM and logging
+- Automatic failover: Groq → Gemini → deterministic fallback, with separate `reasoning`, `fast` and `vision` model configuration and per-task model selection.
+- **MockLLM development mode** (`AI_MODE=mock`) is clearly labelled in API responses (`mode: mockllm`), UI badges and answer text. It uses deterministic answers only and never pretends to be real AI.
+- Privacy-aware logging stores provider/model/task/prompt/tokens/latency/status only — no patient text.
+- Doctor briefs use the same safety verification and provider failover; deterministic fallback remains the default when no provider is configured.
+
+### Tests added
+`test_enhancements.py` verifies OCR fallback/dual verification, notation parsing, field confidence/source persistence, missed-dose rules, `.ics` export, printed range validation, explanation cache, encrypted BM25 retrieval, conversation memory, all four safety outcomes, Roman Urdu emergency responses, LLM log privacy/failover/MockLLM, bilingual/Urdu PDFs, and an end-to-end patient workflow.

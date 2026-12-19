@@ -125,3 +125,23 @@ For manual functional testing in development:
 - Optional-provider integration tests with mocked Groq responses (success, timeout, malformed JSON) beyond current unit-level fallbacks.
 - Accessibility and responsive layout checks in a real browser (including sidebar drawer/modal focus handling and overflow at 360px/768px/1024px/1440px).
 - Security scanning (`pip-audit`, `npm audit`) and upload fuzzing.
+
+## 7. Enhancement upgrade verification (2026-12-19)
+
+Latest verification: **90 backend tests passed** (`python -m pytest backend/tests -q -p no:warnings`), frontend `npx tsc --noEmit` clean, and `npm run build` succeeded with **41 routes**.
+
+### New test files
+| File | Tests | Coverage |
+| --- | --- | --- |
+| `test_enhancements.py` | 29 | Duplicate SHA-256 detection + force override; OpenCV preprocessing + dual OCR + vision fallback; Pakistani notation (`1+0+1`, BD/TDS/SOS/HS, `5/7`, `1/52`) + field confidence/source text persisted; auto missed-dose detection + 3-hour grace; calendar `.ics`; printed lab range validation; EN/UR explanation cache; intent + SQL + BM25 retrieval with encrypted chunks at rest; 6-turn conversation memory; multi-layer safety outcomes; Roman Urdu emergency + 1122; LLM metadata logging + Groq→Gemini failover + MockLLM + task model config; magic-byte validation + 10 MB limit; brute-force lockout + idle timeout; ZIP export with originals; agent trace/durations; English/Urdu/bilingual PDFs; complete patient workflow E2E. |
+| `test_frontend_routes.py` | 4 | Every sidebar href resolves to an existing non-placeholder page; role-separated patient/doctor navigation; section groups; logo assets + metadata; new feature pages reference real backend APIs; existing pages integrate lab explanations, range status, duplicate upload handling, MockLLM/safety trace and missed doses. |
+| Existing suites | 57 | Retained and passing; tests updated only where the new automatic missed-dose rule is intentionally time-dependent (existing medication tests still pass via the rule that schedules created after a dose was due are never auto-missed). |
+
+### Frontend verification
+- `npx tsc --noEmit`: clean.
+- `npm run build`: compiled 41 routes (all new patient pages, existing patient/doctor/admin pages) successfully.
+- Automated route coverage checks that no sidebar navigation link points to a missing/empty page.
+
+### Known testing limitations
+- No live Groq/Gemini key is used in tests; provider failover, token logging and MockLLM are tested with deterministic monkeypatched providers. Dual OCR/vision fallback is tested with simulated OCR/vision outputs because Tesseract is not installed locally.
+- No real-browser Playwright/Cypress suite is included; page shells and client code are covered by typecheck, production build and static/route integration tests plus backend E2E workflow tests.

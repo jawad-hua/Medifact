@@ -69,6 +69,11 @@ class User(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
     last_login_at = Column(DateTime(timezone=True), nullable=True)
+    failed_login_attempts = Column(Integer, nullable=False, default=0)
+    locked_until = Column(DateTime(timezone=True), nullable=True)
+    last_activity_at = Column(DateTime(timezone=True), nullable=True)
+    preferred_language = Column(String(10), nullable=False, default="en")
+    preferences = Column(JSON, nullable=True)
 
     patient_profile = relationship(
         "PatientProfile", back_populates="user", uselist=False, cascade="all, delete-orphan"
@@ -213,6 +218,7 @@ class MedicalDocument(Base):
     size_bytes = Column(Integer, nullable=False, default=0)
     sha256 = Column(String(64), nullable=False)
     page_count = Column(Integer, nullable=True)
+    ocr_confidence = Column(Float, nullable=True)
     uploaded_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
 
@@ -265,6 +271,8 @@ class PrescriptionItem(Base):
     route = Column(String(80), nullable=True)
     special_instructions = Column(Text, nullable=True)
     uncertain_fields = Column(JSON, nullable=True)
+    field_confidence = Column(JSON, nullable=True)
+    source_text = Column(Text, nullable=True)
     verified = Column(Boolean, nullable=False, default=False)
     sort_order = Column(Integer, nullable=False, default=0)
 
@@ -358,6 +366,7 @@ class LaboratoryResult(Base):
     unit = Column(String(60), nullable=True)
     reference_range = Column(String(100), nullable=True)
     abnormal_flag = Column(String(40), nullable=True)  # only flags printed on the report
+    range_status = Column(String(20), nullable=True)  # Low/Normal/High/Unknown from printed numeric range only
     uncertain = Column(Boolean, nullable=False, default=False)
     source_text = Column(Text, nullable=True)
 
@@ -616,3 +625,65 @@ class Appointment(Base):
     status = Column(String(20), nullable=False, default="confirmed")  # requested/confirmed/completed/cancelled
     created_by_user_id = Column(String(36), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class LabExplanation(Base):
+    """Cached English/Urdu laboratory test explanations (avoids repeated AI calls)."""
+
+    __tablename__ = "lab_explanations"
+
+    id = Column(String(36), primary_key=True, default=uid)
+    test_name_normalized = Column(String(200), nullable=False, index=True)
+    language = Column(String(10), nullable=False, default="en")
+    explanation = Column(Text, nullable=False)
+    source = Column(String(30), nullable=False, default="deterministic")  # deterministic / groq / gemini / mockllm
+    model = Column(String(120), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("test_name_normalized", "language", name="uq_lab_explanation_test_lang"),
+    )
+
+
+class LLMLog(Base):
+    """Privacy-aware LLM metadata log: no patient text, prompts or completions are stored."""
+
+    __tablename__ = "llm_logs"
+
+    id = Column(String(36), primary_key=True, default=uid)
+    provider = Column(String(30), nullable=False, index=True)
+    model = Column(String(120), nullable=True)
+    task = Column(String(30), nullable=True)  # reasoning / fast / vision
+    prompt_name = Column(String(80), nullable=True, index=True)
+    user_id = Column(String(36), nullable=True, index=True)
+    input_tokens = Column(Integer, nullable=True)
+    output_tokens = Column(Integer, nullable=True)
+    total_tokens = Column(Integer, nullable=True)
+    latency_ms = Column(Integer, nullable=True)
+    status = Column(String(20), nullable=False, default="ok")  # ok / error / fallback
+    error_type = Column(String(80), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+
+class RetrievalChunk(Base):
+    """Encrypted document retrieval chunks used by BM25 search. Content is Fernet-encrypted at rest."""
+
+    __tablename__ = "retrieval_chunks"
+
+    id = Column(String(36), primary_key=True, default=uid)
+    owner_user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_profile_id = Column(String(36), nullable=True, index=True)
+    record_id = Column(String(36), ForeignKey("medical_records.id", ondelete="CASCADE"), nullable=True, index=True)
+    source_type = Column(String(40), nullable=False, default="medical_record")
+    source_id = Column(String(36), nullable=True)
+    label = Column(String(300), nullable=True)
+    chunk_index = Column(Integer, nullable=False, default=0)
+    encrypted_content = Column(Text, nullable=False)
+    content_hash = Column(String(64), nullable=False)
+    token_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    __table_args__ = (
+        Index("ix_chunks_owner_family", "owner_user_id", "family_profile_id"),
+    )

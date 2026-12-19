@@ -95,6 +95,8 @@ export interface PrescriptionItem {
   route: string | null;
   special_instructions: string | null;
   uncertain_fields?: string[];
+  field_confidence?: Record<string, number> | null;
+  source_text?: string | null;
   verified: boolean;
   sort_order: number;
 }
@@ -134,6 +136,7 @@ export interface LabResult {
   unit: string | null;
   reference_range: string | null;
   abnormal_flag: string | null;
+  range_status?: string | null;
   uncertain?: boolean;
   source_text?: string | null;
 }

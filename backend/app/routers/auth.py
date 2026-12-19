@@ -21,10 +21,13 @@ from ..models import (
 from ..schemas import DevLoginRequest
 from ..security import (
     COOKIE_NAME,
+    check_account_lock,
     create_access_token,
     create_oauth_state,
     decode_token,
     get_current_user,
+    register_failed_login,
+    reset_login_attempts,
 )
 from ..services.codes import generate_doctor_code, generate_patient_code
 from ..services.ocr import ocr_status
@@ -66,11 +69,19 @@ def _session_response(db: Session, user: User, status_code: int = 200) -> JSONRe
 
 @router.get("/config")
 def auth_config():
+    from ..services import ai_providers
+
+    ai = ai_providers.ai_status()
     return {
         "google_oauth_enabled": bool(settings.google_client_id and settings.google_client_secret),
         "dev_login_enabled": settings.allow_dev_login,
         "groq_enabled": bool(settings.groq_api_key),
-        "ai_mode": "groq" if settings.groq_api_key else "local_retrieval",
+        "gemini_enabled": bool(settings.gemini_api_key),
+        "mock_llm_enabled": settings.mock_ai_enabled,
+        "ai_mode": ai["ai_mode"],
+        "ai_providers": ai,
+        "idle_timeout_minutes": settings.idle_timeout_minutes,
+        "max_upload_mb": settings.max_upload_mb,
         "ocr": ocr_status(),
     }
 
@@ -83,19 +94,24 @@ def dev_login(body: DevLoginRequest, db: Session = Depends(get_db)):
     email = body.email.lower().strip()
     user = db.query(User).filter(User.email == email).first()
     if user:
+        check_account_lock(user)
         if user.role != body.role:
+            register_failed_login(db, user)
             raise HTTPException(
                 status_code=409,
                 detail=f"This email is already registered as a {user.role}. Use a different email for the {body.role} role.",
             )
         if not user.is_active:
+            register_failed_login(db, user)
             raise HTTPException(status_code=403, detail="This account is inactive.")
         if body.name and not user.name:
             user.name = body.name
+        reset_login_attempts(user)
     else:
         user = User(email=email, name=body.name or email.split("@")[0].title(), role=body.role, is_active=True)
         db.add(user)
         db.flush()
+        reset_login_attempts(user)
     user.last_login_at = utcnow()
     db.commit()
     db.refresh(user)
@@ -168,13 +184,20 @@ def google_callback(code: str | None = None, state: str | None = None, error: st
         return fail("Google account email is not verified.")
     user = db.query(User).filter(User.email == email).first()
     if user:
+        try:
+            check_account_lock(user)
+        except HTTPException as exc:
+            return fail(exc.detail)
         if user.role != role:
+            register_failed_login(db, user)
             return fail(f"This email is registered as a {user.role}. Sign in through the {user.role} portal instead.")
         if not user.is_active:
+            register_failed_login(db, user)
             return fail("This account is inactive.")
         user.google_sub = info.get("sub") or user.google_sub
         user.picture_url = info.get("picture") or user.picture_url
         user.name = user.name or info.get("name")
+        reset_login_attempts(user)
     else:
         user = User(
             email=email, google_sub=info.get("sub"), name=info.get("name"), picture_url=info.get("picture"),
@@ -182,6 +205,7 @@ def google_callback(code: str | None = None, state: str | None = None, error: st
         )
         db.add(user)
         db.flush()
+        reset_login_attempts(user)
     user.last_login_at = utcnow()
     db.commit()
     db.refresh(user)

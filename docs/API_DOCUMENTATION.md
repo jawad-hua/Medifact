@@ -283,3 +283,39 @@ Admin decisions immediately unlock/lock all verified-doctor endpoints.
 ```
 
 Exact `detail` wording may vary slightly; clients should branch on HTTP status codes and surface `detail` as text.
+
+## Enhancement endpoints (2026-12-19)
+
+### Patient records & search
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/patient/records/check-duplicate` | Upload a file and check its SHA-256 fingerprint within the owner's profile (`{is_duplicate, existing}`). |
+| POST | `/api/patient/records/upload` | Added `force` form field (bool). A duplicate fingerprint returns **409** with the existing record code unless `force=true`. Magic-byte validation rejects fake/mismatched files (**400**); limit is **10 MB** (**413**). Response `ocr_meta` includes OCR confidence, dual-OCR details and any vision fallback. |
+| GET | `/api/patient/search?q=&family_profile_id=&limit=` | Intent detection + SQL retrieval + BM25 over encrypted chunks; returns `{intent, results, sql_hits, bm25_hits, chunk_count, note}`. |
+| GET | `/api/patient/insights?family_profile_id=` | Deterministic insights: record counts, flagged lab results (printed flag + computed range status), uncertain results, active medications, recent records, data gaps. |
+| GET | `/api/patient/labs/explain?test_name=&language=en|ur&family_profile_id=` | Cached lab test explanation (deterministic or AI); returns `{explanation, source, model, cached, disclaimer}`. 404 if the test is not in the owner's verified labs. |
+| GET | `/api/patient/summary/pdf` | Added `language=en|ur|bilingual`. Generates English, Urdu or bilingual summary with safety disclaimers. |
+| GET | `/api/patient/export/archive` | ZIP containing `medifact-data-export.json`, `files/<record_code>/<doc>` original uploads, and `files-manifest.json` with SHA-256 hashes. Audited as `data_export_archive`. |
+| GET / PATCH | `/api/patient/preferences` | Read/update `preferred_language` (`en`/`ur`) and preference dictionary (`summary_language`, `assistant_language`, etc.). |
+
+### Medications
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/medications/calendar.ics?days=90&family_profile_id=` | RFC 5545 calendar for active confirmed schedules (`text/calendar`, Asia/Karachi, 10-minute alarms). |
+| POST | `/api/medications/missed-sweep?family_profile_id=` | Explicitly run the missed-dose sweep; also runs automatically on `/today`, `/adherence` and dashboard reads. |
+| GET | `/api/medications/today` | Response note documents automatic missed-dose detection; unrecorded doses 3 hours after scheduled time become `missed`. |
+| GET | `/api/medications/adherence` | Runs the missed-dose sweep before returning history/summary. |
+| GET | `/api/patient/dashboard` | Also triggers the missed-dose sweep through the schedule builder. |
+
+### AI & agents
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/ai/assistant` | Uses last **6 conversation turns** (12 messages) as memory; returns additional `safety_outcome`, `retrieval_intent`, `memory_used`, `retrieved_chunks`, `provider_meta`. Emergency detection covers English, Urdu and Roman Urdu with Rescue 1122 guidance. |
+| GET | `/api/ai/agents/status` | Adds `gemini_enabled`, `mock_llm_enabled`, `provider_chain`, `task_models`, `failover`; `recent_runs` include `summary`, `agent_name`, `duration_ms`. |
+| GET | `/api/ai/agents/runs?limit=&agent=` | Full agent execution trace for the authenticated patient: agent name, status, mode, duration, non-sensitive summary, timestamp. |
+
+### Auth config
+`GET /api/auth/config` now also returns `gemini_enabled`, `mock_llm_enabled`, `ai_mode` (`groq` / `gemini` / `mockllm` / `local_retrieval`), `ai_providers`, `idle_timeout_minutes`, `max_upload_mb`, and OCR preprocessing/dual-verification status.
+
+### Doctor summary PDF
+`GET /api/doctor/patients/{patient_id}/summary/pdf` accepts `language=en|ur|bilingual` (subject to existing full-consent checks).

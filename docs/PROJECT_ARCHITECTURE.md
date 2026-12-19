@@ -212,3 +212,28 @@ frontend/src/
 - **Database migrations:** introduce Alembic versions instead of `create_all` for production rollout.
 - **Google OAuth `next` preservation:** include a validated `next` in the OAuth state or a short-lived cookie.
 - **Email reminders:** `Settings` already exposes SMTP fields; a scheduler can consume adherence/appointment data.
+
+## 10. Enhancement upgrade (2026-12-19)
+
+### New services
+- `services/crypto.py` — Fernet field encryption derived from `SECRET_KEY` (domain-separated SHA-256); used for encrypted retrieval chunks.
+- `services/ai_providers.py` — provider abstraction with task-specific models (`reasoning`, `fast`, `vision`), Groq → Gemini automatic failover, explicitly labelled MockLLM mode, and metadata-only `llm_logs`.
+- `services/retrieval.py` — intent detection, explicit SQL retrieval, encrypted chunk indexing, and BM25Okapi ranking scoped to owner + family profile.
+- `services/lab_explanations.py` — cached English/Urdu explanations keyed by `(normalized_test, language)` with deterministic fallback and optional AI enrichment.
+- `app/migrations.py` — idempotent additive column migrations applied at startup (`schema_migrations`).
+- `services/ocr.py` — OpenCV preprocessing (grayscale, resize, denoise, deskew, adaptive threshold), dual OCR comparison, confidence scoring and low-confidence (<55%) vision fallback.
+- `services/extractors.py` — Pakistani notation parser (`1+0+1`, BD/TDS/SOS/HS, `5/7`, `1/52`, `1/12`, local Roman Urdu/Urdu instructions), numeric field confidence + source text, printed numerical lab range validation.
+- `services/medications.py` — automatic missed-dose sweep (3-hour grace, never overriding taken/skipped, never marking schedules created after the due time) and RFC 5545 `.ics` calendar generation.
+- `services/pdf.py` — bilingual/Urdu summary PDF with Urdu shaping fallback and safety disclaimers alongside the existing English summary and prescription PDFs.
+- `security.py` — brute-force lockout (5 attempts / 5 minutes) and 30-minute idle session timeout via `last_activity_at`.
+
+### Request flows updated
+- **Upload:** magic-byte integrity check → 10 MB limit → SHA-256 duplicate detection (409 unless `force=true`) → OCR/preprocessing/dual verification/vision fallback → extraction with field confidence → safety review → encrypted chunk sync.
+- **Assistant:** conversation memory (previous 6 turns) → emergency detection in English/Urdu/Roman Urdu → intent + SQL + encrypted BM25 retrieval → deterministic or provider answer with automatic failover → multi-layer safety verdict (`pass`/`warn`/`block`/`emergency`) → citations and agent trace with durations.
+- **Medication schedule:** missed-dose sweep runs on today/adherence reads; `.ics` export includes only explicitly confirmed active schedules.
+- **PDF/Export:** summary PDF supports `language=en|ur|bilingual`; `/api/patient/export/archive` returns a ZIP with the JSON export plus every original uploaded file and a SHA-256 manifest.
+
+### Frontend architecture
+- `components/Portal.tsx` — grouped, collapsible, responsive sidebar with role-specific patient/doctor sections, logo branding, persisted collapse state and accessible mobile drawer.
+- `components/MedicationsWorkspace.tsx` — shared medications workspace used by My Medications, Medication Schedule and Adherence History pages.
+- New pages: `patient/search`, `patient/calendar`, `patient/labs/trends`, `patient/insights`, `patient/agents`, `patient/summary`, `patient/export`, `patient/notifications`, `patient/preferences`, `patient/medications/schedule`, `patient/medications/adherence`.

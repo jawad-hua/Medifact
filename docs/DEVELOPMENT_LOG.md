@@ -93,3 +93,32 @@ python -m pytest backend/tests -q -p no:warnings
 ```
 
 Files: `test_foundation.py` (10), `test_records_ai.py` (10), `test_medications.py` (8), `test_doctor_sharing.py` (7), `test_units.py` (25), `test_ai_assistant.py` (5), `test_account_pdf.py` (5).
+
+## Enhancement upgrade (2026-12-19)
+
+### Added
+- OCR pipeline: OpenCV preprocessing, dual OCR verification, confidence scoring, low-confidence vision fallback.
+- Duplicate SHA-256 document detection with force override and pre-check endpoint.
+- Pakistani prescription notation parser, numeric field confidence + source text persistence.
+- Printed laboratory range validation, cached English/Urdu explanations, insights endpoint.
+- Automatic missed-dose sweep (3-hour grace with created-time guard), `.ics` calendar export.
+- Encrypted retrieval chunks, intent + SQL + BM25 search, conversation memory (6 turns).
+- Multi-layer safety outcomes, Roman Urdu emergency detection, agent trace durations/endpoints.
+- Gemini failover, MockLLM mode, multi-model task configuration, privacy-aware LLM logging.
+- Magic-byte upload validation + 10 MB limit, brute-force lockout, 30-minute idle timeout, ZIP archive export with original files.
+- Bilingual/Urdu summary PDF with shaping fallback, logo assets, grouped collapsible sidebar and 11 new functional patient pages.
+- Idempotent startup migrations for new columns; new tables `lab_explanations`, `llm_logs`, `retrieval_chunks`.
+
+### Bugs fixed during upgrade
+- Insights endpoint `len(l)["results"]` precedence bug (`TypeError: 'int' object is not subscriptable`).
+- Auto missed-dose sweep initially back-filled doses due before a schedule existed; fixed with a schedule-creation-time guard so newly created schedules are not immediately marked missed.
+- Existing medication tests updated behavior remains compatible via the created-time guard.
+- Removed Next metadataBase warning by setting production metadata base URL.
+
+### Verification
+```
+python -m pytest backend/tests -q -p no:warnings
+90 passed
+npx tsc --noEmit        # clean
+npm run build           # 41 routes
+```

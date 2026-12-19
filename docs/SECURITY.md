@@ -103,3 +103,35 @@ Before handling real patient data:
 - No row-level database security; isolation relies on application-layer filtering (covered by cross-user tests, but defense-in-depth DB policies are recommended in production).
 - Audit IP/user-agent values depend on the proxy configuration and can be spoofed if the app is exposed directly without a trusted proxy.
 - `backend/medifact.db` (if present in the workspace) contains local synthetic/dev data; do not ship it.
+
+## 8. Enhancement hardening (2026-12-19)
+
+### Authentication protection
+- **Brute-force lockout:** after `MAX_FAILED_LOGIN_ATTEMPTS` (default 5) consecutive failed login attempts, the account is locked for `LOCKOUT_MINUTES` (default 5). Implemented in `security.py` (`check_account_lock`, `register_failed_login`, `reset_login_attempts`) and applied to dev and Google login flows. Lock state uses `users.failed_login_attempts` / `users.locked_until`.
+- **Idle session timeout:** `get_current_user` rejects tokens whose user has been inactive for more than `IDLE_TIMEOUT_MINUTES` (default 30) with HTTP 401 "Session expired due to inactivity". Activity is tracked in `users.last_activity_at` (throttled writes).
+- **Rate limit** remains per-IP in-memory; see earlier limitations.
+
+### Encryption at rest
+- `services/crypto.py` derives a dedicated Fernet key from `SECRET_KEY` (domain-separated SHA-256) and authenticates ciphertext.
+- Retrieval chunks (`retrieval_chunks.encrypted_content`) are stored only as `enc:v1:` ciphertext; plaintext exists only in process memory during BM25 scoring. Content hashes enable change detection without exposing text.
+- Changing `SECRET_KEY` invalidates old chunk ciphertext; chunks are rebuilt automatically from the owner's data on the next search/assistant request. Existing plaintext record columns are unchanged for backward compatibility; original documents remain preserved and private.
+
+### Privacy-aware LLM logging
+- `llm_logs` records only provider, model, task, prompt name, user id, token counts, latency, status and error type.
+- Patient text, prompts and completions are **never** written to `llm_logs`; tests assert this explicitly.
+- Agent runs remain metadata-only summaries.
+
+### File integrity & upload safety
+- Uploads are validated by **magic bytes** (`%PDF-`, JPEG `FF D8 FF`, PNG signature) in addition to MIME/extension; mismatched or fake files are rejected with 400.
+- Maximum upload size is **10 MB** by default (`MAX_UPLOAD_MB=10`); larger files return 413.
+- Duplicate documents are detected per owner/family profile using SHA-256 and return 409 unless explicitly forced; originals are never overwritten.
+
+### Data portability & deletion
+- `GET /api/patient/export/archive` returns a ZIP with the JSON export, original files and a SHA-256 manifest, strictly scoped to the owner's records (including owned family profiles). Export is audited.
+- Account deletion remains confirmation-gated, removes stored files and cascades owner rows (including encrypted chunks); audit metadata without patient text may remain.
+
+### AI provider secrets
+- Groq/Gemini keys are read only from environment variables and never returned by APIs or written to logs. Provider failures (quota/timeout/auth) fall back automatically and are recorded by error type only.
+
+### Security testing added
+`backend/tests/test_enhancements.py` covers magic-byte rejection, 10 MB limit, duplicate detection/force, brute-force lock and idle timeout, encrypted chunk non-plaintext at rest, LLM log metadata-only behavior, owner-scoped search/export, and secure account deletion in the full workflow test.

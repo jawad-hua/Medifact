@@ -42,3 +42,6 @@ def init_db() -> None:
     from . import models  # noqa: F401  (ensure models are registered)
 
     Base.metadata.create_all(bind=engine)
+    from .migrations import run_migrations
+
+    run_migrations()

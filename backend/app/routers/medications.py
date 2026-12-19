@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -16,6 +16,7 @@ from ..models import (
     User,
     utcnow,
 )
+from ..config import settings
 from ..schemas import (
     AdherenceRequest,
     ManualMedicationRequest,
@@ -24,7 +25,13 @@ from ..schemas import (
 )
 from ..security import require_patient
 from ..services.extractors import parse_date_flexible
-from ..services.medications import build_today_schedule, medication_dict, today_iso
+from ..services.medications import (
+    build_medication_calendar,
+    build_today_schedule,
+    mark_missed_doses,
+    medication_dict,
+    today_iso,
+)
 from ..services.patient_data import family_filter, get_owned_family
 
 router = APIRouter(prefix="/api/medications", tags=["medications"])
@@ -85,10 +92,45 @@ def today_schedule(date: Optional[str] = None, family_profile_id: Optional[str] 
     _check_family(db, user, family_profile_id)
     dose_date = _validate_date_opt(date, "date") or today_iso()
     items = build_today_schedule(db, user.id, family_profile_id, on_date=dose_date)
+    db.commit()
     counts = {"taken": 0, "missed": 0, "skipped": 0, "pending": 0}
     for it in items:
         counts[it["status"]] = counts.get(it["status"], 0) + 1
-    return {"date": dose_date, "items": items, "counts": counts, "note": "Only the schedule slots you explicitly confirmed are shown."}
+    return {
+        "date": dose_date, "items": items, "counts": counts,
+        "note": "Only the schedule slots you explicitly confirmed are shown. Unrecorded doses are automatically marked missed 3 hours after their scheduled time.",
+    }
+
+
+@router.post("/missed-sweep")
+def run_missed_sweep(family_profile_id: Optional[str] = None, user: User = Depends(require_patient),
+                     db: Session = Depends(get_db)):
+    _check_family(db, user, family_profile_id)
+    changed = mark_missed_doses(db, user.id, family_profile_id)
+    db.commit()
+    return {"ok": True, "marked_missed": changed,
+            "grace_hours": settings.missed_dose_grace_hours}
+
+
+@router.get("/calendar.ics")
+def medication_calendar(
+    days: int = Query(90, ge=1, le=365),
+    family_profile_id: Optional[str] = None,
+    user: User = Depends(require_patient),
+    db: Session = Depends(get_db),
+):
+    _check_family(db, user, family_profile_id)
+    mark_missed_doses(db, user.id, family_profile_id)
+    db.commit()
+    ics = build_medication_calendar(db, user.id, family_profile_id, days=days)
+    filename = "medifact-medications.ics"
+    return Response(
+        content=ics, media_type="text/calendar; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.post("/from-prescription/{prescription_id}")
@@ -225,6 +267,8 @@ def record_adherence(body: AdherenceRequest, user: User = Depends(require_patien
 def get_adherence(date_from: Optional[str] = None, date_to: Optional[str] = None, family_profile_id: Optional[str] = None,
                   user: User = Depends(require_patient), db: Session = Depends(get_db)):
     _check_family(db, user, family_profile_id)
+    mark_missed_doses(db, user.id, family_profile_id)
+    db.commit()
     q = db.query(MedicationAdherence).filter(MedicationAdherence.owner_user_id == user.id)
     if date_from:
         q = q.filter(MedicationAdherence.dose_date >= _validate_date_opt(date_from, "date_from"))

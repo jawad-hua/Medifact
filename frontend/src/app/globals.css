@@ -17,10 +17,63 @@ html {
 }
 
 body {
-  background-color: #f4f6f9;
+  background:
+    radial-gradient(1100px 420px at 100% -10%, rgba(15, 118, 110, 0.07), transparent 60%),
+    radial-gradient(900px 360px at -10% 0%, rgba(11, 37, 69, 0.05), transparent 55%),
+    #f4f6f9;
   color: #0b2545;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Nastaliq Urdu", sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+@keyframes medifactFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes medifactRise {
+  from { opacity: 0; transform: translateY(-6px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes medifactSlideIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.animate-fade-in {
+  animation: medifactFadeIn 0.28s ease-out both;
+}
+
+.animate-rise {
+  animation: medifactRise 0.18s ease-out both;
+}
+
+.animate-slide-in {
+  animation: medifactSlideIn 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-rise,
+  .animate-slide-in {
+    animation: none;
+  }
+}
+
+[dir="rtl"] {
+  text-align: right;
+}
+
+/* Subtle interactive polish */
+section.rounded-xl,
+.card {
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+a,
+button {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
 }
 
 button,

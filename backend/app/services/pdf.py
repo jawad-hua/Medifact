@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import io
+import os
+import re
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 
@@ -9,7 +11,140 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+# ---------------------------------------------------------------- Urdu shaping
+# Pure-Python fallback for Arabic/Urdu shaping when arabic-reshaper/python-bidi
+# are not installed. Uses Unicode Arabic Presentation Forms + simple RTL reordering.
+_ARABIC_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+_FORMS = {
+    "ء": ("\uFE80",),
+    "آ": ("\uFE81", "\uFE82"), "أ": ("\uFE83", "\uFE84"), "ؤ": ("\uFE85", "\uFE86"),
+    "إ": ("\uFE87", "\uFE88"), "ئ": ("\uFE89", "\uFE8A", "\uFE8B", "\uFE8C"),
+    "ا": ("\uFE8D", "\uFE8E"), "ب": ("\uFE8F", "\uFE90", "\uFE91", "\uFE92"),
+    "ة": ("\uFE93", "\uFE94"), "ت": ("\uFE95", "\uFE96", "\uFE97", "\uFE98"),
+    "ث": ("\uFE99", "\uFE9A", "\uFE9B", "\uFE9C"), "ج": ("\uFE9D", "\uFE9E", "\uFE9F", "\uFEA0"),
+    "ح": ("\uFEA1", "\uFEA2", "\uFEA3", "\uFEA4"), "خ": ("\uFEA5", "\uFEA6", "\uFEA7", "\uFEA8"),
+    "د": ("\uFEA9", "\uFEAA"), "ذ": ("\uFEAB", "\uFEAC"), "ر": ("\uFEAD", "\uFEAE"),
+    "ز": ("\uFEAF", "\uFEB0"), "س": ("\uFEB1", "\uFEB2", "\uFEB3", "\uFEB4"),
+    "ش": ("\uFEB5", "\uFEB6", "\uFEB7", "\uFEB8"), "ص": ("\uFEB9", "\uFEBA", "\uFEBB", "\uFEBC"),
+    "ض": ("\uFEBD", "\uFEBE", "\uFEBF", "\uFEC0"), "ط": ("\uFEC1", "\uFEC2", "\uFEC3", "\uFEC4"),
+    "ظ": ("\uFEC5", "\uFEC6", "\uFEC7", "\uFEC8"), "ع": ("\uFEC9", "\uFECA", "\uFECB", "\uFECC"),
+    "غ": ("\uFECD", "\uFECE", "\uFECF", "\uFED0"), "ف": ("\uFED1", "\uFED2", "\uFED3", "\uFED4"),
+    "ق": ("\uFED5", "\uFED6", "\uFED7", "\uFED8"), "ك": ("\uFED9", "\uFEDA", "\uFEDB", "\uFEDC"),
+    "ک": ("\uFB8E", "\uFB8F", "\uFB90", "\uFB91"), "ل": ("\uFEDD", "\uFEDE", "\uFEDF", "\uFEE0"),
+    "م": ("\uFEE1", "\uFEE2", "\uFEE3", "\uFEE4"), "ن": ("\uFEE5", "\uFEE6", "\uFEE7", "\uFEE8"),
+    "ه": ("\uFEE9", "\uFEEA", "\uFEEB", "\uFEEC"), "ہ": ("\uFBA6", "\uFBA7", "\uFBA8", "\uFBA9"),
+    "و": ("\uFEED", "\uFEEE"), "ی": ("\uFBFC", "\uFBFD", "\uFBFE", "\uFBFF"),
+    "ى": ("\uFEEF", "\uFEF0"), "ي": ("\uFEF1", "\uFEF2", "\uFEF3", "\uFEF4"),
+    "ے": ("\uFBAE", "\uFBAF"), "پ": ("\uFB56", "\uFB57", "\uFB58", "\uFB59"),
+    "ٹ": ("\uFB66", "\uFB67", "\uFB68", "\uFB69"), "چ": ("\uFB7A", "\uFB7B", "\uFB7C", "\uFB7D"),
+    "ڈ": ("\uFB82", "\uFB83"), "ڑ": ("\uFB8C", "\uFB8D"), "ژ": ("\uFB8A", "\uFB8B"),
+    "گ": ("\uFB92", "\uFB93", "\uFB94", "\uFB95"), "ں": ("\uFB9E", "\uFB9F"),
+}
+_DUAL_JOIN = {ch for ch, forms in _FORMS.items() if len(forms) == 4}
+_RIGHT_JOIN = {ch for ch, forms in _FORMS.items() if len(forms) == 2}
+_ALL_JOIN = set(_FORMS.keys())
+
+
+def _shape_word(word: str) -> str:
+    chars = list(word)
+    out: list[str] = []
+    for i, ch in enumerate(chars):
+        forms = _FORMS.get(ch)
+        if not forms:
+            out.append(ch)
+            continue
+        if len(forms) == 1:
+            out.append(forms[0])
+            continue
+        prev_ch = chars[i - 1] if i > 0 else ""
+        next_ch = chars[i + 1] if i + 1 < len(chars) else ""
+        prev_connects = prev_ch in _DUAL_JOIN and ch in _ALL_JOIN
+        next_connects = ch in _DUAL_JOIN and next_ch in _ALL_JOIN
+        if len(forms) == 2:
+            out.append(forms[1] if prev_connects else forms[0])
+        else:
+            if prev_connects and next_connects:
+                out.append(forms[3])
+            elif prev_connects:
+                out.append(forms[1])
+            elif next_connects:
+                out.append(forms[2])
+            else:
+                out.append(forms[0])
+    return "".join(out)
+
+
+def shape_urdu_line(line: str) -> str:
+    if not line or not _ARABIC_RE.search(line):
+        return line
+    try:
+        import arabic_reshaper
+        from bidi.algorithm import get_display
+
+        return get_display(arabic_reshaper.reshape(line))
+    except Exception:
+        pass
+    words = line.split(" ")
+    word_info = [(_ARABIC_RE.search(w) is not None, w) for w in words]
+    runs: list[tuple[bool, list[str]]] = []
+    for is_ar, w in word_info:
+        if runs and runs[-1][0] == is_ar:
+            runs[-1][1].append(w)
+        else:
+            runs.append((is_ar, [w]))
+    rendered = []
+    for is_ar, ws in runs:
+        if is_ar:
+            shaped_words = [_shape_word(w) for w in ws]
+            rendered.append(" ".join(reversed(shaped_words)))
+        else:
+            rendered.append(" ".join(ws))
+    if any(is_ar for is_ar, _ in runs):
+        rendered.reverse()
+    return " ".join(rendered)
+
+
+def shape_urdu(text: str) -> str:
+    return "\n".join(shape_urdu_line(line) for line in (text or "").split("\n"))
+
+
+def _find_urdu_font() -> str | None:
+    candidates = [
+        os.getenv("URDU_FONT_PATH", ""),
+        r"C:\Windows\Fonts\arial.ttf",
+        r"C:\Windows\Fonts\tahoma.ttf",
+        r"C:\Windows\Fonts\segoeui.ttf",
+        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/Library/Fonts/Arial.ttf",
+    ]
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
+def _urdu_font_name() -> str:
+    font_name = "MediFactUrdu"
+    try:
+        pdfmetrics.getFont(font_name)
+        return font_name
+    except Exception:
+        pass
+    path = _find_urdu_font()
+    if not path:
+        return "Helvetica"
+    try:
+        pdfmetrics.registerFont(TTFont(font_name, path))
+        return font_name
+    except Exception:
+        return "Helvetica"
 
 from ..models import DoctorProfile, Prescription, User, utcnow
 from .patient_data import collect_patient_context
@@ -46,8 +181,30 @@ def _styles():
     }
 
 
+def _styles_urdu():
+    base = getSampleStyleSheet()
+    font = _urdu_font_name()
+    return {
+        "title": ParagraphStyle("title_ur", parent=base["Title"], fontName=font, fontSize=16, leading=22, textColor=NAVY, spaceAfter=2, alignment=2),
+        "subtitle": ParagraphStyle("subtitle_ur", parent=base["Normal"], fontName=font, fontSize=8.5, leading=13, textColor=MUTED, spaceAfter=8, alignment=2),
+        "h2": ParagraphStyle("h2_ur", parent=base["Heading2"], fontName=font, fontSize=11.5, leading=16, textColor=NAVY, spaceBefore=10, spaceAfter=4, alignment=2),
+        "body": ParagraphStyle("body_ur", parent=base["Normal"], fontName=font, fontSize=9, leading=14, textColor=colors.HexColor("#0F172A"), alignment=2),
+        "small": ParagraphStyle("small_ur", parent=base["Normal"], fontName=font, fontSize=7.8, leading=11, textColor=MUTED, alignment=2),
+        "cell": ParagraphStyle("cell_ur", parent=base["Normal"], fontName=font, fontSize=8, leading=11, textColor=colors.HexColor("#0F172A"), alignment=2),
+        "cellbold": ParagraphStyle("cellbold_ur", parent=base["Normal"], fontName=font, fontSize=8, leading=11, textColor=colors.HexColor("#0F172A"), alignment=2),
+    }
+
+
 def _p(text, style) -> Paragraph:
     return Paragraph(escape(str(text if text is not None else "")).replace("\n", "<br/>"), style)
+
+
+def _pu(text) -> str:
+    return shape_urdu(str(text if text is not None else ""))
+
+
+def _p_ur(text, style) -> Paragraph:
+    return Paragraph(escape(_pu(text)).replace("\n", "<br/>"), style)
 
 
 def _table(rows, widths, st, header=True):
@@ -96,6 +253,165 @@ def _record_source_label(processing_status: str, source: str) -> str:
     return "Unverified upload"
 
 
+def _build_urdu_story(ctx, inc: dict, *, patient_label: str, generated_at: str, generated_by: str):
+    prof = ctx["profile"]
+    st = _styles_urdu()
+    story = []
+    story.append(_p_ur("میڈی فیکٹ اے آئی — طبی خلاصہ (ڈاکٹر کے لیے)", st["title"]))
+    story.append(_p_ur(
+        f"مریض: {patient_label} • مریض کوڈ: {prof.get('patient_code') or 'دستیاب نہیں'} • تیاری: {generated_at}",
+        st["subtitle"],
+    ))
+    story.append(_p_ur(
+        "یہ خلاصہ صرف ریکارڈ کی معلومات کے لیے ہے۔ ہر معلومات کے ساتھ ذریعہ درج ہے: مریض کی بتائی ہوئی، "
+        "مریض کی تصدیق شدہ، یا ڈاکٹر کی تصدیق شدہ۔ یہ تشخیص یا علاج کا مشورہ نہیں۔ "
+        "اصل اپ لوڈ شدہ دستاویزات اصل ماخذ ہیں اور انہیں محفوظ رکھا گیا ہے۔",
+        st["small"],
+    ))
+    story.append(Spacer(1, 4))
+
+    if inc["profile"]:
+        story.append(_p_ur("1۔ مریض کی معلومات", st["h2"]))
+        rows = [
+            ["خانہ", "معلومات", "ذریعہ"],
+            ["پورا نام", patient_label, "مریض کی بتائی ہوئی"],
+            ["مریض کوڈ", prof.get("patient_code") or "—", "سسٹم"],
+            ["تاریخ پیدائش", prof.get("date_of_birth") or "درج نہیں", "مریض کی بتائی ہوئی"],
+            ["عمر", str(prof["age_years"]) if prof.get("age_years") is not None else "درج نہیں", "مریض کی بتائی ہوئی"],
+            ["جنس", prof.get("gender") or "درج نہیں", "مریض کی بتائی ہوئی"],
+            ["بلڈ گروپ", prof.get("blood_group") or "درج نہیں", "مریض کی بتائی ہوئی"],
+            ["شہر", prof.get("city") or "درج نہیں", "مریض کی بتائی ہوئی"],
+        ]
+        if prof.get("profile_type") == "family":
+            rows.append(["فیملی پروفائل", f"رشتہ: {prof.get('relation')}; نابالغ: {'ہاں' if prof.get('is_minor') else 'نہیں'}", "گارڈین کی اجازت"])
+        if prof.get("emergency_contact_name"):
+            rows.append(["ہنگامی رابطہ", f"{prof.get('emergency_contact_name')} {prof.get('emergency_contact_phone') or ''}".strip(), "مریض کی بتائی ہوئی"])
+        story.append(_table([[_pu(c) for c in r] for r in rows], [34 * mm, 92 * mm, 48 * mm], st))
+        story.append(Spacer(1, 4))
+
+    if inc["allergies"]:
+        story.append(_p_ur("2۔ الرجی", st["h2"]))
+        if ctx["allergies"]:
+            rows = [["الرجن", "ردعمل", "شدت", "ذریعہ"]]
+            for a in ctx["allergies"]:
+                rows.append([a["allergen"], a.get("reaction") or "—", a.get("severity") or "—",
+                             "مریض کی بتائی ہوئی" if a.get("source") == "patient_reported" else "ڈاکٹر کی تصدیق شدہ"])
+            story.append(_table([[_pu(c) for c in r] for r in rows], [55 * mm, 55 * mm, 25 * mm, 39 * mm], st))
+        else:
+            story.append(_p_ur("کوئی الرجی درج نہیں۔ (ریکارڈ نہ ہونا الرجی نہ ہونے کی تصدیق نہیں کرتا۔)", st["body"]))
+
+    if inc["conditions"]:
+        story.append(_p_ur("3۔ موجودہ طبی حالتیں", st["h2"]))
+        if ctx["conditions"]:
+            rows = [["حالت", "تشخیص کی تاریخ", "صورتحال", "ذریعہ"]]
+            for c in ctx["conditions"]:
+                rows.append([c["name"], c.get("diagnosed_date") or "درج نہیں", c.get("status") or "—",
+                             "مریض کی بتائی ہوئی" if c.get("source") == "patient_reported" else "ڈاکٹر کی تصدیق شدہ"])
+            story.append(_table([[_pu(c) for c in r] for r in rows], [65 * mm, 30 * mm, 25 * mm, 54 * mm], st))
+        else:
+            story.append(_p_ur("کوئی طبی حالت درج نہیں۔", st["body"]))
+
+    if inc["medications"]:
+        story.append(_p_ur("4۔ ادویات کی فہرست", st["h2"]))
+        if ctx["medications"]:
+            rows = [["دوا", "خوراک / تعدد", "طریقہ", "آغاز – اختتام", "صورتحال", "ذریعہ"]]
+            for m in ctx["medications"]:
+                rows.append([
+                    f"{m['medicine_name']} {m.get('strength') or ''}".strip(),
+                    f"{m.get('dose') or '—'} / {m.get('frequency') or '—'}",
+                    m.get("route") or "—",
+                    f"{m.get('start_date') or '—'} – {m.get('end_date') or '—'}",
+                    m["status"],
+                    "تصدیق شدہ نسخہ (مریض نے تصدیق کی)" if m["source"] == "prescription_verified" else "مریض کی بتائی ہوئی (طبی تصدیق نہیں)",
+                ])
+            story.append(_table([[_pu(c) for c in r] for r in rows], [34 * mm, 34 * mm, 16 * mm, 29 * mm, 16 * mm, 45 * mm], st))
+        else:
+            story.append(_p_ur("کوئی دوا درج نہیں۔", st["body"]))
+
+    if inc["prescriptions"]:
+        story.append(_p_ur("5۔ نسخے", st["h2"]))
+        if ctx["prescriptions"]:
+            for p in ctx["prescriptions"]:
+                story.append(_p_ur(
+                    f"{p['code']} — تاریخ: {p.get('prescription_date') or 'درج نہیں'} — ڈاکٹر: {p.get('doctor_name') or 'درج نہیں'} "
+                    f"— صورتحال: {p['status']}",
+                    st["body"],
+                ))
+                rows = [["دوا", "طاقت", "خوراک", "تعدد", "دورانیہ", "ہدایات"]]
+                for i in p["items"]:
+                    rows.append([i["medicine_name"], i.get("strength") or "—", i.get("dose") or "—",
+                                 i.get("frequency") or "—", i.get("duration") or "—",
+                                 i.get("special_instructions") or "—"])
+                story.append(_table([[_pu(c) for c in r] for r in rows], [32 * mm, 20 * mm, 20 * mm, 22 * mm, 22 * mm, 58 * mm], st))
+                story.append(Spacer(1, 4))
+        else:
+            story.append(_p_ur("کوئی تصدیق شدہ نسخہ درج نہیں۔", st["body"]))
+
+    if inc["labs"]:
+        story.append(_p_ur("6۔ لیبارٹری نتائج", st["h2"]))
+        if ctx["labs"]:
+            for lab in ctx["labs"]:
+                story.append(_p_ur(
+                    f"رپورٹ تاریخ: {lab.get('report_date') or 'درج نہیں'} — {lab.get('lab_name') or 'لیبارٹری درج نہیں'} "
+                    "(نشانات رپورٹ کے مطابق)",
+                    st["body"],
+                ))
+                rows = [["ٹیسٹ", "نتیجہ", "یونٹ", "حوالہ جاتی حد", "رپورٹ کا نشان"]]
+                for r in lab["results"]:
+                    flag = (r.get("abnormal_flag") or "—") + (" (غیر یقینی)" if r.get("uncertain") else "")
+                    rows.append([r["test_name"], r.get("result_value") or "—", r.get("unit") or "—",
+                                 r.get("reference_range") or "—", flag])
+                story.append(_table([[_pu(c) for c in r] for r in rows], [48 * mm, 26 * mm, 22 * mm, 36 * mm, 42 * mm], st))
+                story.append(Spacer(1, 4))
+        else:
+            story.append(_p_ur("کوئی لیبارٹری رپورٹ درج نہیں۔", st["body"]))
+
+    if inc["consultations"]:
+        story.append(_p_ur("7۔ ڈاکٹر سے مشورے (ڈاکٹر کی تصدیق شدہ)", st["h2"]))
+        if ctx["consultations"]:
+            for c in ctx["consultations"][:10]:
+                story.append(_p_ur(f"{c['consultation_date']} — {c.get('doctor_name') or 'ڈاکٹر'}", st["body"]))
+                for label, key in [("بنیادی شکایت", "chief_complaint"), ("متعلقہ تاریخ", "relevant_history"),
+                                   ("معائنہ", "examination_notes"), ("ڈاکٹر کا جائزہ", "assessment"),
+                                   ("اگلی ہدایات", "follow_up_instructions")]:
+                    if c.get(key):
+                        story.append(_p_ur(f"{label}: {c[key]}", st["body"]))
+                if c.get("follow_up_date"):
+                    story.append(_p_ur(f"اگلی تاریخ: {c['follow_up_date']}", st["body"]))
+                story.append(Spacer(1, 3))
+        else:
+            story.append(_p_ur("کوئی ڈاکٹر مشورہ درج نہیں۔", st["body"]))
+
+    if inc["timeline"] or inc["records"]:
+        story.append(_p_ur("8۔ ریکارڈ کا اشاریہ", st["h2"]))
+        if ctx["records"]:
+            rows = [["ریکارڈ", "قسم", "عنوان", "تاریخ", "صورتحال"]]
+            for r in ctx["records"][:60]:
+                status_label = (
+                    "مریض کی تصدیق شدہ" if r["processing_status"] == "verified"
+                    else "مریض کی بتائی ہوئی" if r["processing_status"] == "manual"
+                    else "تصدیق کا منتظر"
+                )
+                rows.append([r["record_code"], r["category"], r["title"], r.get("document_date") or "درج نہیں", status_label])
+            story.append(_table([[_pu(c) for c in r] for r in rows], [27 * mm, 24 * mm, 50 * mm, 24 * mm, 49 * mm], st))
+        else:
+            story.append(_p_ur("کوئی ریکارڈ اپ لوڈ نہیں ہوا۔", st["body"]))
+
+    story.append(Spacer(1, 8))
+    story.append(_p_ur(
+        "ڈس کلیمر: یہ معلومات آپ کے ریکارڈ سے مرتب کی گئی ہیں اور تشخیص یا علاج کا مشورہ نہیں ہیں۔ "
+        "کسی بھی طبی فیصلے یا دوا کی تبدیلی کے لیے مستند ڈاکٹر سے رجوع کریں۔ "
+        "AI سے اخذ کردہ معلومات اصل دستاویز سے جانچی جانی چاہیے۔",
+        st["small"],
+    ))
+    story.append(_p(
+        "Safety disclaimer: This summary is generated from the patient's records and is not a diagnosis or treatment plan. "
+        "Original uploaded documents remain the source of truth. Consult a qualified clinician for medical decisions.",
+        st["small"],
+    ))
+    return story
+
+
 def build_summary_pdf(
     db,
     owner_user_id: str,
@@ -103,6 +419,7 @@ def build_summary_pdf(
     family_profile_id=None,
     include: dict | None = None,
     generated_by: str = "Patient (self-service)",
+    language: str = "en",
 ) -> bytes:
     inc = dict(DEFAULT_SECTIONS)
     if include:
@@ -299,7 +616,21 @@ def build_summary_pdf(
         st["small"],
     ))
 
-    footer_label = f"MediFact AI • Medical Summary • {prof.get('patient_code') or ''} • Confidential"
+    lang = (language or "en").lower()
+    if lang not in ("en", "ur", "bilingual"):
+        lang = "en"
+    if lang in ("ur", "bilingual"):
+        urdu_story = _build_urdu_story(
+            ctx, inc, patient_label=patient_label, generated_at=generated_at, generated_by=generated_by,
+        )
+        if lang == "ur":
+            story = urdu_story
+        else:
+            story = story + [PageBreak()] + urdu_story
+
+    footer_label = (
+        f"MediFact AI • Medical Summary ({lang.upper()}) • {prof.get('patient_code') or ''} • Confidential"
+    )
     doc.build(story, onFirstPage=lambda c, d: _footer(c, d, footer_label),
               onLaterPages=lambda c, d: _footer(c, d, footer_label))
     return buf.getvalue()

@@ -13,8 +13,11 @@ from ..models import (
 )
 from ..schemas import AIAskRequest
 from ..security import iso, require_patient
-from ..services.agents import answer_patient_question, groq_available
+from ..services import ai_providers
+from ..services.agents import answer_patient_question
 from ..services.patient_data import get_owned_family
+
+CONVERSATION_MEMORY_TURNS = 6
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -85,7 +88,14 @@ def ask_assistant(body: AIAskRequest, request: Request, user: User = Depends(req
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-    result = answer_patient_question(db, user, question, language=body.language, family_profile_id=body.family_profile_id)
+    history: list[dict] = []
+    if conv is not None:
+        prior = list(conv.messages)[-(CONVERSATION_MEMORY_TURNS * 2):]
+        history = [{"sender": m.sender, "content": m.content, "language": m.language} for m in prior]
+
+    result = answer_patient_question(
+        db, user, question, language=body.language, family_profile_id=body.family_profile_id, history=history,
+    )
 
     if conv is None:
         conv = AIConversation(user_id=user.id, role_context="patient", title=question[:80])
@@ -118,25 +128,56 @@ def ask_assistant(body: AIAskRequest, request: Request, user: User = Depends(req
         "mode": result["mode"],
         "mode_note": result.get("mode_note"),
         "safety_flags": result["safety_flags"],
+        "safety_outcome": result.get("safety_outcome"),
         "disclaimer": result["disclaimer"],
         "agent_trace": result["agent_trace"],
         "retrieved_count": result["retrieved_count"],
+        "retrieved_chunks": result.get("retrieved_chunks"),
+        "retrieval_intent": result.get("retrieval_intent"),
+        "memory_used": result.get("memory_used", 0),
+        "provider_meta": result.get("provider_meta"),
         "is_emergency": result["is_emergency"],
+    }
+
+
+def _run_dict(r: AgentRun) -> dict:
+    return {
+        "id": r.id, "agent": r.agent_name, "agent_name": r.agent_name, "status": r.status, "mode": r.mode,
+        "duration_ms": r.duration_ms, "detail": r.detail, "summary": r.detail,
+        "record_id": r.record_id, "created_at": iso(r.created_at),
     }
 
 
 @router.get("/agents/status")
 def agents_status(user: User = Depends(require_patient), db: Session = Depends(get_db)):
     runs = db.query(AgentRun).filter(AgentRun.user_id == user.id).order_by(AgentRun.created_at.desc()).limit(40).all()
+    ai = ai_providers.ai_status()
     return {
-        "mode": "groq" if groq_available() else "local_retrieval",
-        "groq_enabled": groq_available(),
-        "note": "Groq is optional. When it is not configured, extraction uses deterministic parsers and the assistant answers "
-                "from your records using deterministic retrieval - no fake AI responses are generated.",
+        "mode": ai["ai_mode"],
+        "groq_enabled": ai["groq_enabled"],
+        "gemini_enabled": ai["gemini_enabled"],
+        "mock_llm_enabled": ai["mock_llm_enabled"],
+        "provider_chain": ai["provider_chain"],
+        "task_models": ai["models"],
+        "failover": ai["failover"],
+        "note": "AI providers are optional. Without them, extraction uses deterministic parsers and the assistant answers "
+                "from your records using deterministic retrieval - no fake AI responses are generated. MockLLM is an "
+                "explicitly labelled development mode.",
         "agents": AGENT_CATALOG,
-        "recent_runs": [
-            {"id": r.id, "agent": r.agent_name, "status": r.status, "mode": r.mode, "duration_ms": r.duration_ms,
-             "detail": r.detail, "created_at": iso(r.created_at)}
-            for r in runs
-        ],
+        "recent_runs": [_run_dict(r) for r in runs],
+    }
+
+
+@router.get("/agents/runs")
+def agents_runs(limit: int = 50, agent: str | None = None, user: User = Depends(require_patient),
+                db: Session = Depends(get_db)):
+    limit = max(1, min(200, limit))
+    q = db.query(AgentRun).filter(AgentRun.user_id == user.id)
+    if agent:
+        q = q.filter(AgentRun.agent_name == agent)
+    runs = q.order_by(AgentRun.created_at.desc()).limit(limit).all()
+    return {
+        "items": [_run_dict(r) for r in runs],
+        "agents": AGENT_CATALOG,
+        "ai": ai_providers.ai_status(),
     }

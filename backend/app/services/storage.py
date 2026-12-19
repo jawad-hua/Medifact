@@ -74,21 +74,45 @@ class LocalStorageAdapter:
 storage = LocalStorageAdapter(settings.storage_dir)
 
 
+def detect_magic_mime(data: bytes) -> str | None:
+    """Detect JPG, PNG or PDF from file magic bytes, never trusting the client header."""
+    if not data:
+        return None
+    if data.startswith(b"%PDF-") or b"%PDF-" in data[:1024]:
+        return "application/pdf"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    return None
+
+
+EXT_FOR_MAGIC = {
+    "application/pdf": {".pdf"},
+    "image/jpeg": {".jpg", ".jpeg"},
+    "image/png": {".png"},
+}
+
+
 async def read_upload(file: UploadFile) -> tuple[bytes, str]:
-    mime = (file.content_type or "").lower().split(";")[0].strip()
+    declared_mime = (file.content_type or "").lower().split(";")[0].strip()
     ext = Path(file.filename or "").suffix.lower()
-    if mime not in ALLOWED_MIME and ext not in ALLOWED_EXT:
+    if declared_mime not in ALLOWED_MIME and ext not in ALLOWED_EXT:
         raise HTTPException(status_code=400, detail="Only JPG, JPEG, PNG and PDF files are supported.")
-    if not mime:
-        mime = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "pdf": "application/pdf"}.get(
-            ext.lstrip("."), "application/octet-stream"
-        )
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-    if len(data) > settings.max_upload_mb * 1024 * 1024:
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    if len(data) > max_bytes:
         raise HTTPException(status_code=413, detail=f"File exceeds the {settings.max_upload_mb} MB upload limit.")
-    return data, mime
+    magic = detect_magic_mime(data)
+    if not magic:
+        raise HTTPException(status_code=400, detail="File integrity check failed: content is not a valid JPG, PNG or PDF file.")
+    if ext and Path(ext) not in {Path(e) for e in EXT_FOR_MAGIC[magic]}:
+        raise HTTPException(status_code=400, detail="File integrity check failed: file extension does not match its actual content.")
+    if declared_mime in ALLOWED_MIME and declared_mime not in ("image/jpg",) and declared_mime != magic:
+        raise HTTPException(status_code=400, detail="File integrity check failed: declared file type does not match its actual content.")
+    return data, magic
 
 
 def safe_filename(filename: Optional[str]) -> str:

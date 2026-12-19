@@ -135,6 +135,7 @@ def collect_patient_context(db: Session, owner_user_id: str, family_profile_id: 
                     "id": i.id, "medicine_name": i.medicine_name, "strength": i.strength, "dose": i.dose,
                     "frequency": i.frequency, "duration": i.duration, "route": i.route,
                     "special_instructions": i.special_instructions,
+                    "field_confidence": i.field_confidence, "source_text": i.source_text,
                 }
                 for i in p.items
             ],
@@ -156,7 +157,7 @@ def collect_patient_context(db: Session, owner_user_id: str, family_profile_id: 
                 {
                     "id": r.id, "test_name": r.test_name, "test_name_normalized": r.test_name_normalized,
                     "result_value": r.result_value, "unit": r.unit, "reference_range": r.reference_range,
-                    "abnormal_flag": r.abnormal_flag, "uncertain": r.uncertain,
+                    "abnormal_flag": r.abnormal_flag, "range_status": r.range_status, "uncertain": r.uncertain,
                 }
                 for r in results
             ],

@@ -39,12 +39,33 @@ interface ConversationSummary {
   updated_at: string | null;
 }
 
+interface AgentTraceEntry {
+  agent: string;
+  status: string;
+  mode?: string | null;
+  detail?: string | null;
+  duration_ms?: number | null;
+}
+
 interface AssistantResponse {
   conversation_id: string;
   user_message: Msg;
   message: Msg;
   mode: string;
+  mode_note?: string | null;
+  safety_outcome?: string | null;
+  agent_trace?: AgentTraceEntry[];
+  retrieved_chunks?: number | null;
+  retrieval_intent?: string | null;
+  memory_used?: number;
   is_emergency: boolean;
+}
+
+interface AiConfig {
+  ai_mode?: string;
+  mock_llm_enabled?: boolean;
+  groq_enabled?: boolean;
+  gemini_enabled?: boolean;
 }
 
 const SUGGESTIONS = [
@@ -67,6 +88,17 @@ export default function AssistantPage() {
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
+  const [lastMeta, setLastMeta] = useState<{
+    mode: string;
+    mode_note?: string | null;
+    safety_outcome?: string | null;
+    agent_trace?: AgentTraceEntry[];
+    retrieved_chunks?: number | null;
+    retrieval_intent?: string | null;
+    memory_used?: number;
+    is_emergency: boolean;
+  } | null>(null);
 
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -81,6 +113,7 @@ export default function AssistantPage() {
 
   useEffect(() => {
     loadConversations();
+    apiGet<AiConfig>("/api/auth/config").then(setAiConfig).catch(() => undefined);
   }, [loadConversations]);
 
   useEffect(() => {
@@ -132,6 +165,16 @@ export default function AssistantPage() {
         family_profile_id: family || undefined,
       });
       setMessages((m) => [...m, res.user_message, res.message]);
+      setLastMeta({
+        mode: res.mode,
+        mode_note: res.mode_note,
+        safety_outcome: res.safety_outcome,
+        agent_trace: res.agent_trace,
+        retrieved_chunks: res.retrieved_chunks,
+        retrieval_intent: res.retrieval_intent,
+        memory_used: res.memory_used,
+        is_emergency: res.is_emergency,
+      });
       setQuestion("");
       if (!convId) {
         setConvId(res.conversation_id);
@@ -165,6 +208,17 @@ export default function AssistantPage() {
             <option value="ur">Urdu</option>
           </Select>
         </label>
+        {aiConfig?.mock_llm_enabled && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800">
+            MockLLM development mode — labelled demo responses
+          </span>
+        )}
+        {aiConfig && !aiConfig.mock_llm_enabled && !aiConfig.groq_enabled && !aiConfig.gemini_enabled && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600">
+            Deterministic local retrieval mode (no AI provider configured)
+          </span>
+        )}
+        {aiConfig?.gemini_enabled && <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800">Gemini failover available</span>}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-4">
@@ -196,6 +250,44 @@ export default function AssistantPage() {
             )}
           </Card>
 
+          {lastMeta && (
+            <Card title="Last response trace" subtitle="Retrieval, safety and agent execution metadata.">
+              <div className="space-y-2 text-xs">
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-medium text-navy-800 ring-1 ring-inset ring-navy-200">
+                    Mode: {lastMeta.mode}
+                  </span>
+                  <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-800 ring-1 ring-inset ring-teal-200">
+                    Safety: {lastMeta.safety_outcome || "—"}
+                  </span>
+                  {lastMeta.retrieval_intent && (
+                    <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-inset ring-violet-200">
+                      Intent: {lastMeta.retrieval_intent}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-500">{lastMeta.mode_note}</p>
+                <p className="text-[11px] text-slate-500">
+                  Chunks searched: {lastMeta.retrieved_chunks ?? "—"} · Memory turns used: {Math.floor((lastMeta.memory_used || 0) / 2)}
+                </p>
+                {lastMeta.agent_trace && lastMeta.agent_trace.length > 0 && (
+                  <ul className="space-y-1.5 border-t border-slate-100 pt-2">
+                    {lastMeta.agent_trace.map((t, i) => (
+                      <li key={`${t.agent}-${i}`} className="flex items-start justify-between gap-2">
+                        <span className="min-w-0">
+                          <span className="font-medium text-navy-900">{t.agent}</span>
+                          <span className="block text-[10px] leading-relaxed text-slate-500">{t.detail}</span>
+                        </span>
+                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                          {t.status}{t.duration_ms != null ? ` · ${t.duration_ms}ms` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Card>
+          )}
         </div>
 
         <div className="order-1 min-w-0 lg:order-2 lg:col-span-3">
@@ -242,6 +334,23 @@ export default function AssistantPage() {
                           <p className="whitespace-pre-wrap">{m.content}</p>
                         ) : (
                           <>
+                            <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                              {m.mode && (
+                                <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
+                                  {m.mode}
+                                </span>
+                              )}
+                              {m.mode === "mockllm" && (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                                  MockLLM demo
+                                </span>
+                              )}
+                              {emergency && (
+                                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
+                                  Emergency guidance — call 1122
+                                </span>
+                              )}
+                            </div>
                             <div className="prose-answer whitespace-pre-wrap leading-relaxed">{m.content}</div>
                             {m.sources && m.sources.length > 0 && (
                               <div className="mt-2.5 border-t border-slate-200 pt-2">

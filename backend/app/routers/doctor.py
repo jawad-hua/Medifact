@@ -777,17 +777,21 @@ def doctor_ai_summary(patient_id: str, request: Request, family_profile_id: Opti
 
 @router.get("/patients/{patient_id}/summary/pdf")
 def doctor_summary_pdf(patient_id: str, request: Request, family_profile_id: Optional[str] = None,
-                       user: User = Depends(require_doctor), db: Session = Depends(get_db)):
+                       language: str = "en", user: User = Depends(require_doctor), db: Session = Depends(get_db)):
     d = _verified(db, user)
     _patient_exists(db, patient_id, family_profile_id)
+    lang = (language or "en").lower()
+    if lang not in ("en", "ur", "bilingual"):
+        raise HTTPException(status_code=400, detail="language must be one of: en, ur, bilingual.")
     perm = require_patient_access(db, user, patient_id, family_profile_id=family_profile_id, action="export_summary_pdf",
                                   resource_type="summary_pdf", **add_client_context(request))
     _require_full_scope(perm, "Downloading the full medical summary")
     pdf_bytes = build_summary_pdf(db, patient_id, family_profile_id=family_profile_id,
-                                  generated_by=f"Dr. {d.full_name} (MediFact AI doctor portal)")
+                                  generated_by=f"Dr. {d.full_name} (MediFact AI doctor portal)", language=lang)
     db.commit()
     return Response(content=pdf_bytes, media_type="application/pdf",
-                    headers={"Content-Disposition": 'attachment; filename="medifact-patient-summary.pdf"', "Cache-Control": "private, no-store"})
+                    headers={"Content-Disposition": f'attachment; filename="medifact-patient-summary-{lang}.pdf"',
+                             "Cache-Control": "private, no-store"})
 
 
 # ------------------------------------------------------------------ doctor prescriptions

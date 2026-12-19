@@ -55,6 +55,13 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, str(default)))
+    except ValueError:
+        return default
+
+
 class Settings:
     def __init__(self) -> None:
         db_url = os.getenv("DATABASE_URL", "").strip()
@@ -88,12 +95,18 @@ class Settings:
 
         self.secret_key: str = os.getenv("SECRET_KEY", "dev-insecure-secret-change-me")
         self.access_token_expire_minutes: int = _int("ACCESS_TOKEN_EXPIRE_MINUTES", 60 * 24 * 7)
+        self.idle_timeout_minutes: int = _int("IDLE_TIMEOUT_MINUTES", 30)
+        self.max_failed_login_attempts: int = _int("MAX_FAILED_LOGIN_ATTEMPTS", 5)
+        self.lockout_minutes: int = _int("LOCKOUT_MINUTES", 5)
         self.frontend_url: str = (
             os.getenv("FRONTEND_URL", "").strip().rstrip("/") or _default_frontend_url()
         )
         origins = os.getenv("CORS_ORIGINS", "").strip() or self.frontend_url
         self.cors_origins = [o.strip() for o in origins.split(",") if o.strip()]
-        self.max_upload_mb: int = _int("MAX_UPLOAD_MB", 15)
+        self.max_upload_mb: int = _int("MAX_UPLOAD_MB", 10)
+        self.missed_dose_grace_hours: int = _int("MISSED_DOSE_GRACE_HOURS", 3)
+        self.ocr_min_confidence: float = _float("OCR_MIN_CONFIDENCE", 0.55)
+        self.ocr_min_text_chars: int = _int("OCR_MIN_TEXT_CHARS", 20)
 
         self.admin_api_key: str = os.getenv("ADMIN_API_KEY", "" if _ON_VERCEL else "dev-admin-key")
         self.rate_limit_enabled: bool = _bool("RATE_LIMIT_ENABLED", True)
@@ -113,10 +126,27 @@ class Settings:
             "ALLOW_DEV_LOGIN", (not _ON_VERCEL) or (not google_configured)
         )
 
+        # ---- AI providers (all optional). Task models are configured separately. ----
+        self.ai_mode: str = (os.getenv("AI_MODE", "auto").strip().lower() or "auto")
+        # auto -> real providers in priority order, falling back to deterministic mode
+        # mock -> clearly labelled MockLLM development/demo mode
+        self.mock_ai_enabled: bool = self.ai_mode == "mock" or _bool("MOCK_AI_ENABLED", False)
+        if self.mock_ai_enabled:
+            self.ai_mode = "mock"
+
         self.groq_api_key: str = os.getenv("GROQ_API_KEY", "").strip()
+        # Backward-compatible GROQ_MODEL remains the reasoning model default.
         self.groq_model: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+        self.groq_reasoning_model: str = os.getenv("GROQ_REASONING_MODEL", "").strip() or self.groq_model
+        self.groq_fast_model: str = os.getenv("GROQ_FAST_MODEL", "").strip() or self.groq_model
         self.groq_vision_model: str = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
         self.groq_timeout_seconds: int = _int("GROQ_TIMEOUT_SECONDS", 30)
+
+        self.gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
+        self.gemini_reasoning_model: str = os.getenv("GEMINI_REASONING_MODEL", "gemini-2.0-flash")
+        self.gemini_fast_model: str = os.getenv("GEMINI_FAST_MODEL", "gemini-2.0-flash")
+        self.gemini_vision_model: str = os.getenv("GEMINI_VISION_MODEL", "gemini-2.0-flash")
+        self.gemini_timeout_seconds: int = _int("GEMINI_TIMEOUT_SECONDS", 30)
 
         self.tesseract_cmd: str = os.getenv("TESSERACT_CMD", "").strip()
         self.ocr_lang: str = os.getenv("OCR_LANG", "eng")
