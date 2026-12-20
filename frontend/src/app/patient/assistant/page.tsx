@@ -214,31 +214,31 @@ export default function AssistantPage() {
           </span>
         )}
         {aiConfig && !aiConfig.mock_llm_enabled && !aiConfig.groq_enabled && !aiConfig.gemini_enabled && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600">
+          <span className="inline-flex items-center gap-1 tap-target rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600">
             Deterministic local retrieval mode (no AI provider configured)
           </span>
         )}
         {aiConfig?.gemini_enabled && <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800">Gemini failover available</span>}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
         <div className="order-2 min-w-0 space-y-4 lg:order-1 lg:col-span-1">
           <Card title="Conversations" padded={false}>
             {conversations.length === 0 ? (
-              <p className="px-4 py-5 text-xs text-slate-500">No conversations yet. Ask your first question to start one.</p>
+              <p className="px-4 py-6 text-xs text-slate-500">No conversations yet. Ask your first question to start one.</p>
             ) : (
               <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto overscroll-contain scrollbar-thin sm:max-h-80">
                 {conversations.map((c) => (
                   <li key={c.id} className={`flex items-start gap-1 px-3 py-2 ${convId === c.id ? "bg-teal-50/60" : ""}`}>
-                    <button onClick={() => openConversation(c.id)} className="min-w-0 flex-1 text-left">
+                    <button onClick={() => openConversation(c.id)} className="min-h-[44px] min-w-0 flex-1 text-left">
                       <p className="truncate text-xs font-medium text-navy-900">{c.title || "Conversation"}</p>
-                      <p className="mt-0.5 text-[10px] text-slate-400">
+                      <p className="mt-0.5 text-[10px] text-slate-500">
                         {fmtDateTime(c.updated_at || c.created_at)} · {c.message_count} message(s)
                       </p>
                     </button>
                     <button
                       onClick={() => removeConversation(c.id)}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                      className="tap-target justify-center rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-rose-600"
                       title="Delete conversation"
                       aria-label="Delete conversation"
                     >
@@ -292,7 +292,7 @@ export default function AssistantPage() {
 
         <div className="order-1 min-w-0 lg:order-2 lg:col-span-3">
           <Card padded={false} className="flex min-h-[440px] flex-col sm:min-h-[520px]">
-            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 max-h-[58vh] sm:max-h-[62vh] sm:p-5">
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 max-h-[58vh] sm:max-h-[62vh] sm:p-6">
               {loadingConv ? (
                 <Spinner label="Loading conversation…" />
               ) : messages.length === 0 ? (
@@ -311,7 +311,7 @@ export default function AssistantPage() {
                         key={s}
                         onClick={() => ask(s)}
                         disabled={asking}
-                        className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 disabled:opacity-50"
+                        className="tap-target rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 disabled:opacity-50"
                       >
                         {s}
                       </button>
@@ -367,7 +367,7 @@ export default function AssistantPage() {
                                         {label}
                                       </Link>
                                     ) : (
-                                      <span key={`${s.id || idx}`} className="max-w-full break-words rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-600">
+                                      <span key={`${s.id || idx}`} className="max-w-full break-words tap-target rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-600">
                                         {label}
                                       </span>
                                     );
@@ -428,7 +428,7 @@ export default function AssistantPage() {
                   <Send className="h-4 w-4" /> Ask
                 </Button>
               </form>
-              <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-400">
+              <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500">
                 <ShieldCheck className="h-3 w-3" /> Only your own (or your family profile&apos;s) records are searched. Answers are
                 information, not medical advice. For emergencies call 1122.
               </p>

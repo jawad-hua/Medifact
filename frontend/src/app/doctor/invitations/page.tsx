@@ -98,7 +98,7 @@ export default function DoctorInvitationsPage() {
 
       <ErrorNote message={error} onRetry={load} />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           <Card title="Sent invitations" subtitle="Invitations expire after 14 days if not answered.">
             {loading ? (
@@ -153,7 +153,7 @@ export default function DoctorInvitationsPage() {
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-6">
           {copyError && <Alert tone="warn">{copyError}</Alert>}
 
           {created && (

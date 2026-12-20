@@ -139,7 +139,7 @@ export default function AdminPage() {
               <span className="block text-[10px] uppercase tracking-wider text-navy-300">Doctor verification console</span>
             </span>
           </div>
-          <a href="/" className="text-xs text-navy-200 hover:text-white">
+          <a href="/" className="tap-target text-xs text-navy-200 hover:text-white">
             Back to MediFact
           </a>
         </div>
@@ -151,7 +151,7 @@ export default function AdminPage() {
           subtitle="Review doctor PMDC credentials and approve or reject access to clinical features. Every decision is recorded in the doctor's verification history and the doctor is notified."
         />
 
-        <Card className="mb-5">
+        <Card className="mb-6">
           <form onSubmit={submitKey} className="flex flex-wrap items-end gap-2">
             <Field
               label="Admin API key"
@@ -254,7 +254,7 @@ export default function AdminPage() {
                         </div>
                       </div>
 
-                      <dl className="mt-3 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+                      <dl className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3">
                         <AdminInfo label="Specialty" value={d.specialty} />
                         <AdminInfo label="Qualification" value={d.qualification} />
                         <AdminInfo label="PMDC number" value={d.pmdc_number} />

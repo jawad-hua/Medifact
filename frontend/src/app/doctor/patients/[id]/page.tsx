@@ -121,7 +121,7 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
 
 function LabResultsTable({ results }: { results: LabReport["results"] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
       <table className="w-full min-w-[520px] text-left text-xs">
         <thead>
           <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500">
@@ -143,7 +143,7 @@ function LabResultsTable({ results }: { results: LabReport["results"] }) {
               </td>
               <td className="py-1.5 pr-2 text-slate-500">{r.reference_range || "—"}</td>
               <td className="py-1.5">
-                {r.abnormal_flag ? <Badge tone={flagTone(r.abnormal_flag)}>{titleCase(r.abnormal_flag)}</Badge> : <span className="text-slate-400">—</span>}
+                {r.abnormal_flag ? <Badge tone={flagTone(r.abnormal_flag)}>{titleCase(r.abnormal_flag)}</Badge> : <span className="text-slate-500">—</span>}
               </td>
             </tr>
           ))}
@@ -162,7 +162,7 @@ function VerifiedDataBlock({ data }: { data: Record<string, unknown> | null | un
   return (
     <div className="space-y-3">
       {Array.isArray(meds) && meds.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="w-full min-w-[560px] text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500">
@@ -190,7 +190,7 @@ function VerifiedDataBlock({ data }: { data: Record<string, unknown> | null | un
         </div>
       )}
       {Array.isArray(results) && results.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="w-full min-w-[480px] text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500">
@@ -215,7 +215,7 @@ function VerifiedDataBlock({ data }: { data: Record<string, unknown> | null | un
           </table>
         </div>
       )}
-      <dl className="grid gap-2 sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {Object.entries(data)
           .filter(([k]) => k !== "medicines" && k !== "results")
           .filter(([, v]) => v !== null && v !== undefined && v !== "")
@@ -272,7 +272,7 @@ function RecordDetailModal({
             <Badge tone={detail.source === "doctor" ? "teal" : "slate"}>{titleCase(detail.source)} source</Badge>
             {detail.family_member && <Badge tone="violet">{detail.family_member.full_name} ({detail.family_member.relation})</Badge>}
           </div>
-          <dl className="grid gap-2 sm:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Info label="Document date" value={fmtDate(detail.document_date)} />
             <Info label="Uploaded" value={fmtDateTime(detail.uploaded_at)} />
             <Info label="Verified at" value={detail.verified_at ? fmtDateTime(detail.verified_at) : "Not yet verified"} />
@@ -295,7 +295,7 @@ function RecordDetailModal({
                       className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm transition hover:border-teal-300 hover:bg-teal-50/30"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+                        <FileText className="h-4 w-4 shrink-0 text-slate-500" />
                         <span className="truncate font-medium text-navy-900">{doc.filename_original}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
@@ -307,7 +307,7 @@ function RecordDetailModal({
                   </li>
                 ))}
               </ul>
-              <p className="mt-1 text-[11px] text-slate-400">Opening or downloading documents is recorded in the access audit log.</p>
+              <p className="mt-1 text-[11px] text-slate-500">Opening or downloading documents is recorded in the access audit log.</p>
             </div>
           )}
 
@@ -341,7 +341,7 @@ function RecordDetailModal({
                     {detail.prescription.prescription_date ? ` · ${fmtDate(detail.prescription.prescription_date)}` : ""}
                   </span>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                   <table className="w-full min-w-[560px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500">
@@ -474,7 +474,7 @@ function RecordsTab({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="min-w-0 space-y-4 lg:col-span-2">
         <Card title="Records shared with you" subtitle={`${records.length} record${records.length === 1 ? "" : "s"} on file`}>
           {records.length === 0 ? (
@@ -654,7 +654,7 @@ function ConsultationForm({
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
         {notice && <Alert tone="success">{notice}</Alert>}
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Consultation date">
             <Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />
           </Field>
@@ -668,7 +668,7 @@ function ConsultationForm({
             </Select>
           </Field>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Chief complaint">
             <Textarea value={form.chief} onChange={(e) => set("chief", e.target.value)} className="min-h-[64px]" placeholder="Presenting complaint…" />
           </Field>
@@ -698,7 +698,7 @@ function ConsultationForm({
           ) : (
             <div className="space-y-2">
               {diagnoses.map((d, i) => (
-                <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]">
                   <Input
                     value={d.name}
                     onChange={(e) => setDiagnoses((rows) => rows.map((r, idx) => (idx === i ? { ...r, name: e.target.value } : r)))}
@@ -767,7 +767,7 @@ function ConsultationsTab({
   }, [load]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <ConsultationForm
         patientId={patientId}
         family={family}
@@ -964,7 +964,7 @@ function PrescriptionsTab({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Card title="Existing prescriptions" subtitle="Drafts are visible only to you until electronically signed. Signed versions are shared with the patient.">
         {ownError && <Alert tone="warn" className="mb-3">Could not load your own drafts and PDF links: {ownError}</Alert>}
         {display.length === 0 ? (
@@ -1007,7 +1007,7 @@ function PrescriptionsTab({
                     </div>
                   )}
                 </div>
-                <div className="mt-3 overflow-x-auto">
+                <div className="mt-3 overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                   <table className="w-full min-w-[560px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500">
@@ -1054,7 +1054,7 @@ function PrescriptionsTab({
       >
         <form onSubmit={createDraft} className="space-y-4">
           {saveError && <Alert tone="error">{saveError}</Alert>}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Prescription date">
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
@@ -1088,7 +1088,7 @@ function PrescriptionsTab({
                       </button>
                     )}
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <Field label="Medicine name" required>
                       <Input value={r.medicine_name} onChange={(e) => updateRow(i, "medicine_name", e.target.value)} placeholder="e.g. Metformin" />
                     </Field>
@@ -1160,7 +1160,7 @@ function BriefTab({
   const pdfHref = `/api/doctor/patients/${patientId}/summary/pdf${qs({ family_profile_id: family || undefined })}`;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {!fullScope ? (
         <Alert tone="warn" title="Full records consent required">
           An AI-assisted consultation brief and the full summary PDF require the patient to share <strong>full records</strong> for this
@@ -1254,7 +1254,7 @@ function OverviewTab({
   const fullScope = perm.scope === "full_records";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {!fullScope && (
         <Alert tone="warn">
           This patient shared <strong>{perm.record_ids.length} selected record{perm.record_ids.length === 1 ? "" : "s"}</strong> with you.
@@ -1263,8 +1263,8 @@ function OverviewTab({
         </Alert>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="min-w-0 space-y-5 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <Card
             title="Patient profile"
             actions={
@@ -1273,7 +1273,7 @@ function OverviewTab({
               </Badge>
             }
           >
-            <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
               <Info label="Full name" value={p.full_name || "—"} />
               <Info label="Patient code" value={p.patient_code || "—"} />
               <Info label="Profile" value={p.profile_type === "family" ? `Family member${p.relation ? ` (${p.relation})` : ""}` : "Primary patient"} />
@@ -1290,7 +1290,7 @@ function OverviewTab({
             </dl>
           </Card>
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <Card title="Allergies" subtitle="Patient-reported unless noted">
               {overview.allergies.length === 0 ? (
                 <p className="text-sm text-slate-500">No allergies recorded. Absence of a record does not confirm no allergies — ask the patient.</p>
@@ -1405,7 +1405,7 @@ function OverviewTab({
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-6">
           <Card title="Consent & access">
             <dl className="space-y-2.5 text-sm">
               <Info label="Scope" value={fullScope ? "Full records" : `${perm.record_ids.length} selected record(s)`} />
@@ -1456,7 +1456,7 @@ function OverviewTab({
                         ))}
                       </div>
                     )}
-                    <p className="mt-1.5 text-[10px] text-slate-400">
+                    <p className="mt-1.5 text-[10px] text-slate-500">
                       Source: {titleCase(m.source)}
                       {m.start_date ? ` · from ${fmtDate(m.start_date)}` : ""}
                       {m.end_date ? ` · to ${fmtDate(m.end_date)}` : ""}
@@ -1523,7 +1523,7 @@ function PatientWorkspace({ patientId, family }: { patientId: string; family: st
   if (!overview) {
     return (
       <div>
-        <Link href="/doctor/patients" className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
+        <Link href="/doctor/patients" className="tap-target mb-3 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
           <ArrowLeft className="h-3.5 w-3.5" /> My patients
         </Link>
         <ErrorNote message={error || "Could not load this patient."} onRetry={loadOverview} />
@@ -1546,7 +1546,7 @@ function PatientWorkspace({ patientId, family }: { patientId: string; family: st
 
   return (
     <div>
-      <Link href="/doctor/patients" className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
+      <Link href="/doctor/patients" className="tap-target mb-3 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
         <ArrowLeft className="h-3.5 w-3.5" /> My patients
       </Link>
       <PageHeader
@@ -1564,7 +1564,7 @@ function PatientWorkspace({ patientId, family }: { patientId: string; family: st
 
       <ErrorNote message={error} onRetry={loadOverview} />
 
-      <div className="mb-5 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-card" role="tablist" aria-label="Patient sections">
+      <div className="mb-6 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-card" role="tablist" aria-label="Patient sections">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -1572,7 +1572,7 @@ function PatientWorkspace({ patientId, family }: { patientId: string; family: st
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition sm:text-[13px] ${
+            className={`tap-target justify-center rounded-lg px-3 py-1.5 text-xs font-medium transition sm:text-[13px] ${
               tab === t.id ? "bg-teal-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-navy-900"
             }`}
           >

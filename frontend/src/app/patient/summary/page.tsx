@@ -44,8 +44,8 @@ export default function DoctorConsultationSummaryPage() {
         subtitle="Prepare a structured summary of your verified records to share with any doctor. Choose the sections and language; AI proposals and unverified extracted text are never included."
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="min-w-0 space-y-5 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <Card
             title={
               <span className="flex items-center gap-2">
@@ -57,7 +57,7 @@ export default function DoctorConsultationSummaryPage() {
             <div className="mb-3">
               <FamilySelect members={members} value={family} onChange={setFamily} />
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {PDF_SECTIONS.map((s) => (
                 <div key={s.key} className="rounded-lg border border-slate-200 px-3 py-2.5">
                   <Checkbox

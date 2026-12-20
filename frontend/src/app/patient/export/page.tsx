@@ -12,7 +12,7 @@ export default function DataExportPage() {
         subtitle="Your complete health data is portable. Download a machine-readable JSON copy or a ZIP archive that also includes every original uploaded document."
       />
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card
           title={
             <span className="flex items-center gap-2">
@@ -58,7 +58,7 @@ export default function DataExportPage() {
         </Card>
       </div>
 
-      <Alert tone="warn" className="mt-5">
+      <Alert tone="warn" className="mt-6">
         <div className="flex gap-2">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
@@ -68,7 +68,7 @@ export default function DataExportPage() {
         </div>
       </Alert>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Privacy & access history" subtitle="See who accessed your records and download your audit log details.">
           <Link href="/patient/doctor-access" className="btn-base w-full justify-center border border-slate-300 bg-white px-4 py-2 text-navy-900 hover:bg-slate-50">
             Open Privacy &amp; Access History

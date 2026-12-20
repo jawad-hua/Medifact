@@ -83,23 +83,23 @@ function LoginInner() {
 
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-navy-50 via-slate-50 to-white">
-      <header className="px-4 py-5 sm:px-6">
+      <header className="px-4 py-6 sm:px-6">
         <Link href="/" className="inline-flex items-center gap-2.5 text-navy-900">
           <img src="/logo.png" alt="MediFact AI logo" className="h-10 w-10 rounded-xl object-contain" />
           <span>
             <span className="block text-sm font-semibold leading-tight">MediFact AI</span>
-            <span className="block text-[10px] uppercase tracking-[0.14em] text-slate-400">Patient &amp; Doctor Portal</span>
+            <span className="block text-[10px] uppercase tracking-[0.14em] text-slate-500">Patient &amp; Doctor Portal</span>
           </span>
         </Link>
       </header>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pb-14 sm:px-0">
-        <div className="mb-5 text-center">
+        <div className="mb-6 text-center">
           <h1 className="text-2xl font-semibold tracking-tight text-navy-900">Welcome to MediFact AI</h1>
           <p className="mt-1 text-sm text-slate-500">Sign in to manage your health records securely.</p>
         </div>
 
         <Card>
-          <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+          <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
             {(
               [
                 { key: "patient", label: "Patient", icon: <UserRound className="h-4 w-4" /> },
@@ -113,8 +113,8 @@ function LoginInner() {
                   setRole(r.key);
                   setError(null);
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition ${
-                  role === r.key ? "bg-white text-navy-900 shadow-sm" : "text-slate-500 hover:text-navy-900"
+                className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition sm:min-h-0 ${
+                  role === r.key ? "bg-white text-navy-900 shadow-sm" : "text-slate-600 hover:text-navy-900"
                 }`}
               >
                 {r.icon}
@@ -155,7 +155,7 @@ function LoginInner() {
             config.dev_login_enabled ? (
               <>
                 {config.google_oauth_enabled && (
-                  <div className="mb-4 flex items-center gap-3 text-[11px] uppercase tracking-wide text-slate-400">
+                  <div className="mb-4 flex items-center gap-3 text-[11px] uppercase tracking-wide text-slate-500">
                     <span className="h-px flex-1 bg-slate-200" />
                     or continue with email
                     <span className="h-px flex-1 bg-slate-200" />
@@ -198,7 +198,7 @@ function LoginInner() {
         </Card>
 
         <div className="mt-6 text-center">
-          <Link href="/" className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
+          <Link href="/" className="tap-target inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
             <ArrowLeft className="h-3.5 w-3.5" /> Back to home
           </Link>
         </div>

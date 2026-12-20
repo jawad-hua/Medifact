@@ -52,7 +52,7 @@ export default function DoctorPatientsPage() {
         }}
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, patient code or relation…" className="pl-8" />
         </div>
         <Button variant="secondary" type="submit">
@@ -82,7 +82,7 @@ export default function DoctorPatientsPage() {
           />
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((p) => {
             const href = `/doctor/patients/${p.owner_user_id}${p.family_profile_id ? `?family_profile_id=${p.family_profile_id}` : ""}`;
             return (

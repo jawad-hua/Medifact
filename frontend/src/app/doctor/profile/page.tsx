@@ -151,7 +151,7 @@ export default function DoctorProfilePage() {
 
       <ErrorNote message={error} onRetry={load} />
 
-      <Card className="mb-5">
+      <Card className="mb-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span className={`rounded-xl p-2.5 ${verified ? "bg-emerald-50 text-emerald-600" : rejected ? "bg-rose-50 text-rose-600" : "bg-amber-50 text-amber-600"}`}>
@@ -178,7 +178,7 @@ export default function DoctorProfilePage() {
                   <strong>Administrator notes:</strong> {p.verification_notes}
                 </Alert>
               )}
-              <p className="mt-2 text-[11px] text-slate-400">
+              <p className="mt-2 text-[11px] text-slate-500">
                 Doctor code {p.doctor_code} · {data.email}
                 {p.submitted_at ? ` · submitted ${fmtDateTime(p.submitted_at)}` : ""}
                 {p.reviewed_at ? ` · reviewed ${fmtDateTime(p.reviewed_at)}` : ""}
@@ -188,7 +188,7 @@ export default function DoctorProfilePage() {
         </div>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Professional details">
           <form onSubmit={submit} className="space-y-4">
             {saveError && <Alert tone="error">{saveError}</Alert>}
@@ -200,7 +200,7 @@ export default function DoctorProfilePage() {
                 temporarily lock clinical features.
               </Alert>
             )}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Full name" required hint="Signature on prescriptions must match this name.">
                 <Input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="e.g. Ahmed Raza" />
               </Field>
@@ -246,7 +246,7 @@ export default function DoctorProfilePage() {
           </form>
         </Card>
 
-        <div className="space-y-5">
+        <div className="space-y-6">
           <Card title="Verification history">
             {data.verification_history.length === 0 ? (
               <p className="text-sm text-slate-500">No verification events yet.</p>
@@ -256,10 +256,10 @@ export default function DoctorProfilePage() {
                   <li key={h.id} className="rounded-lg border border-slate-100 px-3 py-2">
                     <div className="flex items-center justify-between gap-2">
                       <Badge tone={statusTone(h.status)}>{titleCase(h.action || h.status)}</Badge>
-                      <span className="text-[10px] text-slate-400">{fmtDateTime(h.created_at)}</span>
+                      <span className="text-[10px] text-slate-500">{fmtDateTime(h.created_at)}</span>
                     </div>
                     {h.notes && <p className="mt-1 text-xs text-slate-600">{h.notes}</p>}
-                    {h.performed_by && <p className="mt-0.5 text-[10px] text-slate-400">by {h.performed_by}</p>}
+                    {h.performed_by && <p className="mt-0.5 text-[10px] text-slate-500">by {h.performed_by}</p>}
                   </li>
                 ))}
               </ul>

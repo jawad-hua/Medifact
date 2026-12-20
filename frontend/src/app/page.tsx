@@ -39,7 +39,7 @@ export default function LandingPage() {
             <img src="/logo.png" alt="MediFact AI logo" className="h-10 w-10 rounded-xl object-contain" />
             <span>
               <span className="block text-base font-semibold leading-tight tracking-tight">MediFact AI</span>
-              <span className="block text-[10px] uppercase tracking-[0.16em] text-slate-400">Health records, verified</span>
+              <span className="block text-[10px] uppercase tracking-[0.16em] text-slate-500">Health records, verified</span>
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -55,7 +55,7 @@ export default function LandingPage() {
       </header>
 
       <section className="relative overflow-hidden bg-gradient-to-b from-navy-50 via-white to-white">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:py-20">
+        <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:py-20">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800">
               <Lock className="h-3 w-3" /> Free · Open-source · Consent-first
@@ -70,14 +70,14 @@ export default function LandingPage() {
               revocable consent.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/login?role=patient" className="btn-base bg-teal-600 px-5 py-2.5 text-sm text-white hover:bg-teal-700">
+              <Link href="/login?role=patient" className="btn-base bg-teal-600 px-6 py-2.5 text-sm text-white hover:bg-teal-700">
                 <UserRound className="h-4 w-4" /> I am a patient
               </Link>
-              <Link href="/login?role=doctor" className="btn-base border border-slate-300 bg-white px-5 py-2.5 text-sm text-navy-900 hover:bg-slate-50">
+              <Link href="/login?role=doctor" className="btn-base border border-slate-300 bg-white px-6 py-2.5 text-sm text-navy-900 hover:bg-slate-50">
                 <Stethoscope className="h-4 w-4" /> I am a doctor
               </Link>
             </div>
-            <ul className="mt-7 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
+            <ul className="mt-8 grid grid-cols-1 gap-2 text-sm text-slate-600 sm:grid-cols-2">
               {[
                 "Patient-controlled records",
                 "Consent-based sharing",
@@ -91,7 +91,7 @@ export default function LandingPage() {
             </ul>
           </div>
           <div className="relative">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-navy-900/5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-navy-900/5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <p className="text-sm font-semibold text-navy-900">The MediFact loop</p>
                 <span className="rounded-full bg-navy-900 px-2 py-0.5 text-[10px] font-medium text-white">Human-in-the-loop</span>
@@ -125,7 +125,7 @@ export default function LandingPage() {
         <p className="mt-1 max-w-2xl text-sm text-slate-600">
           Everything you need to keep your medical history accurate and portable.
         </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {patientFeatures.map((f) => (
             <div key={f.title} className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
               <span className="inline-flex rounded-lg bg-teal-50 p-2 text-teal-700">{f.icon}</span>
@@ -142,7 +142,7 @@ export default function LandingPage() {
           <p className="mt-1 max-w-2xl text-sm text-navy-200">
             A clean clinical view of exactly what your patient chose to share — no more, no less.
           </p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {doctorFeatures.map((f) => (
               <div key={f.title} className="rounded-xl border border-navy-700 bg-navy-800/60 p-4">
                 <span className="inline-flex rounded-lg bg-teal-500/20 p-2 text-teal-300">{f.icon}</span>
@@ -157,7 +157,7 @@ export default function LandingPage() {
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-6 sm:p-8">
           <h2 className="text-lg font-semibold text-navy-900">Built for trust</h2>
-          <div className="mt-4 grid gap-4 text-sm text-slate-700 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-3">
             <p>
               <strong className="text-navy-900">Grounded answers.</strong> Every assistant response cites your own records or clearly
               says when information is not found — never invented.

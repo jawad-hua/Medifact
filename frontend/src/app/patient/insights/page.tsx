@@ -97,8 +97,8 @@ export default function MedicalRecordInsightsPage() {
       <ErrorNote message={error} onRetry={load} />
 
       {data && (
-        <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Records on file" value={data.summary.records_total} hint={`${data.summary.records_verified} verified · ${data.summary.records_pending} pending`} tone="navy" icon={<FileText className="h-5 w-5" />} />
             <StatCard label="Active medications" value={data.summary.active_medications} hint={`${data.summary.prescriptions} verified prescription(s)`} tone="teal" icon={<Pill className="h-5 w-5" />} />
             <StatCard label="Lab results" value={data.summary.lab_results} hint={`${data.summary.flagged_results} flagged on reports`} tone="amber" icon={<Lightbulb className="h-5 w-5" />} />
@@ -107,7 +107,7 @@ export default function MedicalRecordInsightsPage() {
 
           <Alert tone="info">{data.note}</Alert>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card
               title={
                 <span className="flex items-center gap-2">
@@ -118,11 +118,11 @@ export default function MedicalRecordInsightsPage() {
               padded={false}
             >
               {data.flagged_lab_results.length === 0 ? (
-                <div className="p-5">
+                <div className="p-6">
                   <EmptyState title="No flagged lab results" message="Verified lab values with a printed flag or a result outside the printed numerical range will appear here." />
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                   <table className="data-table">
                     <thead>
                       <tr>
@@ -190,7 +190,7 @@ export default function MedicalRecordInsightsPage() {
             </Card>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card title="Active medications" subtitle="Schedules you explicitly confirmed.">
               {data.active_medications.length === 0 ? (
                 <p className="text-sm text-slate-500">No active medications recorded.</p>
@@ -218,9 +218,9 @@ export default function MedicalRecordInsightsPage() {
 
             <Card title="Recent records" subtitle="Latest documents in this profile." padded={false}>
               {data.recent_records.length === 0 ? (
-                <div className="p-5"><EmptyState title="No records yet" message="Upload a document to start building your record insights." /></div>
+                <div className="p-6"><EmptyState title="No records yet" message="Upload a document to start building your record insights." /></div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                   <table className="data-table">
                     <thead>
                       <tr>
@@ -237,7 +237,7 @@ export default function MedicalRecordInsightsPage() {
                             <Link href={`/patient/records/${r.id}`} className="font-medium text-navy-900 hover:text-teal-700 hover:underline">
                               {r.title}
                             </Link>
-                            <p className="text-[11px] text-slate-400">{r.record_code}</p>
+                            <p className="text-[11px] text-slate-500">{r.record_code}</p>
                           </td>
                           <td><Badge tone="navy">{CATEGORY_LABELS[r.category] || titleCase(r.category)}</Badge></td>
                           <td className="whitespace-nowrap">{fmtDate(r.document_date)}</td>

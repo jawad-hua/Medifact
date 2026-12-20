@@ -85,8 +85,8 @@ export default function AgentActivityPage() {
       {loading && !data ? (
         <Spinner label="Loading agent activity…" />
       ) : data ? (
-        <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Runs recorded" value={runs.length} hint="Most recent 100 runs" tone="navy" icon={<Workflow className="h-5 w-5" />} />
             <StatCard label="Average duration" value={`${avgDuration} ms`} hint="Per agent execution" tone="teal" icon={<Clock className="h-5 w-5" />} />
             <StatCard label="Safety blocks" value={blocked} hint="Unsafe outputs / escalations" tone={blocked ? "red" : "green"} icon={<ShieldCheck className="h-5 w-5" />} />
@@ -118,7 +118,7 @@ export default function AgentActivityPage() {
                 used; no real AI model is being called.
               </Alert>
             )}
-            <div className="mt-4 overflow-x-auto">
+            <div className="mt-4 overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -143,7 +143,7 @@ export default function AgentActivityPage() {
           </Card>
 
           <Card title="Agents" subtitle="Every agent logs metadata only — never patient medical content.">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {data.agents.map((a) => (
                 <div key={a.name} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
                   <p className="text-sm font-semibold text-navy-900">{a.name}</p>
@@ -172,7 +172,7 @@ export default function AgentActivityPage() {
             }
           >
             {runs.length === 0 ? (
-              <div className="p-5">
+              <div className="p-6">
                 <EmptyState
                   icon={<Bot className="h-8 w-8" />}
                   title="No agent runs yet"
@@ -180,7 +180,7 @@ export default function AgentActivityPage() {
                 />
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                 <table className="data-table">
                   <thead>
                     <tr>

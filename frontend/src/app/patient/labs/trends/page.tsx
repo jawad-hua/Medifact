@@ -134,7 +134,7 @@ export default function LabTrendsPage() {
           />
         </Card>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="space-y-4">
             <Card
               title={
@@ -174,7 +174,7 @@ export default function LabTrendsPage() {
                     <Alert tone="warn">{trend.limitation || "There are not enough comparable results to draw a trend line."}</Alert>
                   )}
                   {trend.points.length > 0 && (
-                    <div className="overflow-x-auto rounded-lg border border-slate-200">
+                    <div className="overflow-x-auto rounded-lg border border-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                       <table className="data-table">
                         <thead>
                           <tr>

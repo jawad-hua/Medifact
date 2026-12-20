@@ -134,7 +134,7 @@ function MemberModal({
     <Modal open onClose={onClose} title={member ? `Edit ${member.full_name}` : "Add family member"} wide>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Full name" required>
             <Input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="e.g. Ayesha Khan" />
           </Field>
@@ -177,7 +177,7 @@ function MemberModal({
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
           <Checkbox checked={form.is_minor} onChange={(v) => set("is_minor", v)} label={<span className="text-xs text-slate-700">This is a minor (under 18)</span>} />
           {needsGuardian && (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Guardian name" required>
                 <Input value={form.guardian_name} onChange={(e) => set("guardian_name", e.target.value)} placeholder="Legal guardian's full name" />
               </Field>
@@ -265,7 +265,7 @@ export default function FamilyPage() {
           />
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {members.map((m) => (
             <Card key={m.id}>
               <div className="flex items-start justify-between gap-2">
@@ -312,7 +312,12 @@ export default function FamilyPage() {
                     </dd>
                   </div>
                 )}
-                {m.notes && <p className="pt-1 text-slate-600">{m.notes}</p>}
+                {m.notes && (
+                  <div className="pt-1">
+                    <dt className="sr-only">Notes</dt>
+                    <dd className="text-slate-600">{m.notes}</dd>
+                  </div>
+                )}
               </dl>
             </Card>
           ))}

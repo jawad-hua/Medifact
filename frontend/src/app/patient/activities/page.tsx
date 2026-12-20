@@ -236,7 +236,7 @@ export default function ActivitiesPage() {
 
       <ErrorNote message={error} onRetry={loadList} />
 
-      <div className="grid gap-5 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="min-w-0 lg:col-span-3">
           <Card
             title={
@@ -259,7 +259,7 @@ export default function ActivitiesPage() {
                     <button
                       key={p}
                       onClick={() => setPeriod(p)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition ${
+                      className={`tap-target justify-center rounded-md px-2.5 py-1 text-xs font-medium capitalize transition ${
                         period === p ? "bg-navy-900 text-white" : "text-slate-600 hover:bg-slate-100"
                       }`}
                     >
@@ -300,7 +300,7 @@ export default function ActivitiesPage() {
 
         <div className="min-w-0 space-y-4 lg:col-span-2">
           <Card title="At a glance">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <StatCard label="Total entries" value={summary ? summary.buckets.reduce((n, b) => n + b.count, 0) : "—"} tone="navy" icon={<ActivityIcon className="h-5 w-5" />} />
               <StatCard label="Activity types" value={overallEntries.length} tone="teal" />
             </div>
@@ -313,7 +313,7 @@ export default function ActivitiesPage() {
       </div>
 
       <Card
-        className="mt-5"
+        className="mt-6"
         title="History"
         actions={
           <Select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="w-44" aria-label="Filter by type">
@@ -330,7 +330,7 @@ export default function ActivitiesPage() {
         {loading ? (
           <Spinner label="Loading entries…" />
         ) : items.length === 0 ? (
-          <div className="p-5">
+          <div className="p-6">
             <EmptyState
               icon={<ActivityIcon className="h-8 w-8" />}
               title="No wellness entries yet"
@@ -344,7 +344,7 @@ export default function ActivitiesPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -363,7 +363,7 @@ export default function ActivitiesPage() {
                         <Badge tone={a.activity_type === "observation" ? "amber" : "teal"}>{a.label}</Badge>
                       </td>
                       <td className="whitespace-nowrap font-medium">
-                        {a.value != null ? `${a.value} ${a.unit || ""}` : <span className="text-slate-400">—</span>}
+                        {a.value != null ? `${a.value} ${a.unit || ""}` : <span className="text-slate-500">—</span>}
                       </td>
                       <td className="max-w-xs text-xs text-slate-600">{a.note || "—"}</td>
                       <td>
@@ -376,7 +376,7 @@ export default function ActivitiesPage() {
                 </tbody>
               </table>
             </div>
-            {listNote && <p className="border-t border-slate-100 px-4 py-3 text-[11px] text-slate-500 sm:px-5">{listNote}</p>}
+            {listNote && <p className="border-t border-slate-100 px-4 py-3 text-[11px] text-slate-500 sm:px-6">{listNote}</p>}
           </>
         )}
       </Card>

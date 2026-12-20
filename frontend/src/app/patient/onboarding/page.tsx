@@ -111,7 +111,7 @@ export default function PatientOnboardingPage() {
       </div>
 
       {!canComplete && (
-        <Alert tone="info" className="mb-5">
+        <Alert tone="info" className="mb-6">
           Completing <strong>Full name</strong>, <strong>Date of birth or age</strong>, and <strong>Gender</strong> finishes onboarding
           and unlocks your dashboard.
         </Alert>
@@ -122,9 +122,9 @@ export default function PatientOnboardingPage() {
         </Alert>
       )}
 
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={submit} className="space-y-6">
         <Card title="Personal details">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Full name" required className="sm:col-span-2">
               <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Sara Ahmed" />
             </Field>
@@ -188,7 +188,7 @@ export default function PatientOnboardingPage() {
           ) : (
             <div className="space-y-2.5">
               {allergies.map((a, i) => (
-                <div key={i} className="grid gap-2 sm:grid-cols-[1.2fr_1.2fr_0.8fr_auto]">
+                <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1.2fr_1.2fr_0.8fr_auto]">
                   <Input
                     placeholder="Allergen (e.g. Penicillin)"
                     value={a.allergen}
@@ -231,7 +231,7 @@ export default function PatientOnboardingPage() {
           ) : (
             <div className="space-y-2.5">
               {conditions.map((c, i) => (
-                <div key={i} className="grid gap-2 sm:grid-cols-[1.2fr_0.8fr_1.4fr_auto]">
+                <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1.2fr_0.8fr_1.4fr_auto]">
                   <Input
                     placeholder="Condition name"
                     value={c.name}

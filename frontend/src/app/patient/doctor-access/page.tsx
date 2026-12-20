@@ -478,7 +478,7 @@ function DoctorAccessInner() {
           <button
             key={t.key}
             onClick={() => changeTab(t.key)}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+            className={`tap-target inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
               tab === t.key ? "bg-navy-900 text-white" : "text-slate-600 hover:bg-slate-100"
             }`}
           >
@@ -501,10 +501,10 @@ function DoctorAccessInner() {
       )}
 
       {tab === "grants" && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <Card title="Share records with a verified doctor">
             <form onSubmit={submitGrant} className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Doctor" required hint="Only PMDC-verified doctors can receive shared records.">
                   <Select value={gForm.doctor_code} onChange={(e) => setGForm((f) => ({ ...f, doctor_code: e.target.value }))}>
                     <option value="">Select a doctor…</option>
@@ -567,11 +567,11 @@ function DoctorAccessInner() {
             {grantsLoading ? (
               <Spinner label="Loading permissions…" />
             ) : grants.length === 0 ? (
-              <div className="p-5">
+              <div className="p-6">
                 <EmptyState icon={<ShieldCheck className="h-8 w-8" />} title="No doctor access granted yet" message="No doctor can see your records until you share them above, via a QR code, or by accepting an invitation." />
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -649,7 +649,7 @@ function DoctorAccessInner() {
                         {[inv.doctor?.specialty, inv.doctor?.clinic_name].filter(Boolean).join(" · ")}
                       </p>
                       {inv.note && <p className="mt-1.5 text-sm text-slate-700">“{inv.note}”</p>}
-                      <p className="mt-1 text-[11px] text-slate-400">
+                      <p className="mt-1 text-[11px] text-slate-500">
                         Invite code {inv.invite_code} · sent {fmtDateTime(inv.created_at)} · expires {fmtDateTime(inv.expires_at)}
                       </p>
                     </div>
@@ -672,10 +672,10 @@ function DoctorAccessInner() {
       )}
 
       {tab === "qr" && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <Card title="Create a short-lived QR code" subtitle="The QR contains only a random token — no medical data. A verified doctor scans or opens the link, signs in, and redeems it for time-limited access.">
             <form onSubmit={createQr} className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <p className="mb-1 text-xs font-medium text-slate-600">Whose records</p>
                   <FamilySelect members={members} value={qrFamily} onChange={(v) => { setQrFamily(v); setQrForm((f) => ({ ...f, record_ids: [] })); }} />
@@ -746,11 +746,11 @@ function DoctorAccessInner() {
             {qrLoading ? (
               <Spinner label="Loading QR codes…" />
             ) : qrList.length === 0 ? (
-              <div className="p-5">
+              <div className="p-6">
                 <EmptyState icon={<QrCode className="h-8 w-8" />} title="No QR codes created yet" />
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -798,11 +798,11 @@ function DoctorAccessInner() {
           {auditLoading ? (
             <Spinner label="Loading access log…" />
           ) : audit.length === 0 ? (
-            <div className="p-5">
+            <div className="p-6">
               <EmptyState icon={<AuditIcon className="h-8 w-8" />} title="No access activity yet" />
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -818,7 +818,7 @@ function DoctorAccessInner() {
                       <td className="whitespace-nowrap text-xs">{fmtDateTime(a.created_at)}</td>
                       <td className="text-xs">
                         {a.actor_label}
-                        {a.actor_role && <span className="block text-[10px] uppercase tracking-wide text-slate-400">{a.actor_role}</span>}
+                        {a.actor_role && <span className="block text-[10px] uppercase tracking-wide text-slate-500">{a.actor_role}</span>}
                       </td>
                       <td>
                         <Badge tone={a.action.includes("revoke") || a.action.includes("deleted") ? "red" : a.action.includes("grant") || a.action.includes("redeem") ? "teal" : "slate"}>

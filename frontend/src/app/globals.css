@@ -90,6 +90,24 @@ a {
   }
 }
 
+/* Fitts's law: touch targets of at least 44px on phones (WCAG 2.5.8 target size). */
+@media (max-width: 640px) {
+  .btn-base {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .input-base {
+    min-height: 44px;
+  }
+  /* Small text links, tabs and chips: same look, larger hit area on phones only. */
+  .tap-target {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
 * {
   box-sizing: border-box;
 }

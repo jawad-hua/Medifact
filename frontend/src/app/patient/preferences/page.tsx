@@ -73,7 +73,7 @@ export default function PreferencesPage() {
       <ErrorNote message={error} onRetry={load} />
 
       {data && (
-        <form onSubmit={save} className="space-y-5">
+        <form onSubmit={save} className="space-y-6">
           <Card
             title={
               <span className="flex items-center gap-2">
@@ -82,7 +82,7 @@ export default function PreferencesPage() {
             }
             subtitle={data.supported.note}
           >
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Preferred language" hint="Used as the default for generated documents and assistant suggestions.">
                 <Select value={language} onChange={(e) => setLanguage(e.target.value)}>
                   <option value="en">English</option>

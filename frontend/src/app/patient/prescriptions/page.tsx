@@ -30,7 +30,7 @@ function PrescriptionDetail({ rx, onClose, onCreateSchedule }: { rx: Prescriptio
           <Badge tone="slate">Version {rx.version}</Badge>
           {rx.status === "revised" && <Badge tone="amber">Superseded by a newer version</Badge>}
         </div>
-        <div className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <p><span className="text-slate-500">Doctor:</span> <span className="font-medium">{rx.doctor_name || "Not recorded"}</span></p>
           <p><span className="text-slate-500">PMDC:</span> {rx.doctor_pmdc || "—"}</p>
           <p><span className="text-slate-500">Patient:</span> {rx.patient_name || "—"}</p>
@@ -46,7 +46,7 @@ function PrescriptionDetail({ rx, onClose, onCreateSchedule }: { rx: Prescriptio
             <p className="mt-0.5 whitespace-pre-wrap">{rx.notes}</p>
           </div>
         )}
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="data-table">
             <thead>
               <tr>
@@ -232,7 +232,7 @@ function ScheduleModal({ rx, onClose, onDone }: { rx: Prescription; onClose: () 
               {r.include && (
                 <div className="mt-3 border-t border-slate-100 pt-3">
                   <p className="mb-1.5 text-xs font-medium text-slate-600">Reminder slots (choose at least one)</p>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {MED_SLOTS.map((slot) => (
                       <div key={slot} className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 ${r.slots[slot] ? "border-teal-300 bg-teal-50/50" : "border-slate-200"}`}>
                         <Checkbox
@@ -311,7 +311,7 @@ function PrescriptionsInner() {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <FamilySelect members={members} value={family} onChange={setFamily} />
-        <Link href="/patient/records/upload" className="text-xs font-medium text-teal-700 hover:underline">
+        <Link href="/patient/records/upload" className="tap-target text-xs font-medium text-teal-700 hover:underline">
           + Upload a prescription to verify
         </Link>
       </div>
@@ -319,7 +319,7 @@ function PrescriptionsInner() {
       {createdNotice && (
         <Alert tone="success" className="mb-4">
           Medication schedule created.{" "}
-          <Link href="/patient/medications" className="font-semibold underline underline-offset-2">
+          <Link href="/patient/medications" className="tap-target font-semibold underline underline-offset-2">
             Open Medications
           </Link>
         </Alert>

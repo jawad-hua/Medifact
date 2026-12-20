@@ -125,7 +125,7 @@ export default function DoctorAppointmentsPage() {
 
       <ErrorNote message={error} onRetry={load} />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           <Card title="Your appointments" subtitle="New appointments are created as confirmed. Update status as the visit progresses.">
             {actionError && <Alert tone="error" className="mb-3">{actionError}</Alert>}
@@ -149,7 +149,7 @@ export default function DoctorAppointmentsPage() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             {href ? (
-                              <Link href={href} className="truncate text-sm font-semibold text-navy-900 hover:text-teal-700 hover:underline">
+                              <Link href={href} className="block truncate py-3 text-sm sm:py-0 font-semibold text-navy-900 hover:text-teal-700 hover:underline">
                                 {a.patient_label || "Patient"}
                               </Link>
                             ) : (
@@ -193,7 +193,7 @@ export default function DoctorAppointmentsPage() {
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-6">
           <Card title="Schedule an appointment">
             <form onSubmit={schedule} className="space-y-3">
               {formError && <Alert tone="error">{formError}</Alert>}

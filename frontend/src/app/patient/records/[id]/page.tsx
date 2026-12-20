@@ -357,7 +357,7 @@ export default function RecordDetailPage() {
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <Link href="/patient/records" className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
+        <Link href="/patient/records" className="tap-target inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to records
         </Link>
         <div className="flex items-center gap-2">
@@ -421,12 +421,12 @@ export default function RecordDetailPage() {
               <CheckCircle2 className="h-4 w-4" /> {notice}
             </span>
             {cat === "prescription" && (
-              <Link href={`/patient/prescriptions?id=${rec.prescription?.id || ""}`} className="font-semibold underline underline-offset-2">
+              <Link href={`/patient/prescriptions?id=${rec.prescription?.id || ""}`} className="tap-target font-semibold underline underline-offset-2">
                 Go to prescription &amp; create schedule
               </Link>
             )}
             {cat === "lab_report" && (
-              <Link href="/patient/labs" className="font-semibold underline underline-offset-2">
+              <Link href="/patient/labs" className="tap-target font-semibold underline underline-offset-2">
                 View lab results &amp; trends
               </Link>
             )}
@@ -458,15 +458,15 @@ export default function RecordDetailPage() {
         </Alert>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-        <div className="min-w-0 space-y-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="min-w-0 space-y-6">
           {showEditor && (
             <form onSubmit={verify}>
               <Card
                 title={verified ? "Edit record details" : "Review & verify extracted data"}
                 subtitle={'Fields marked "check" could not be confidently read from the document.'}
               >
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label="Category" required>
                     <Select value={cat} onChange={(e) => setCat(e.target.value)}>
                       {RECORD_CATEGORIES.map((c) => (
@@ -485,9 +485,9 @@ export default function RecordDetailPage() {
                 </div>
 
                 {cat === "prescription" && (
-                  <div className="mt-5 space-y-4 border-t border-slate-100 pt-4">
+                  <div className="mt-6 space-y-4 border-t border-slate-100 pt-4">
                     <p className="text-sm font-semibold text-navy-900">Prescription details</p>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field label="Doctor name">
                         <Input value={rx.doctor_name} onChange={(e) => setRx({ ...rx, doctor_name: e.target.value })} placeholder="e.g. Dr. Ayesha Khan" />
                       </Field>
@@ -523,14 +523,14 @@ export default function RecordDetailPage() {
                               <button
                                 type="button"
                                 onClick={() => setMeds((prev) => prev.filter((_, j) => j !== i))}
-                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                                 aria-label="Remove medicine"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             )}
                           </div>
-                          <div className="grid gap-2.5 sm:grid-cols-3">
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                             <Field label="Medicine name" required className="sm:col-span-2">
                               <Input
                                 value={m.medicine_name}
@@ -600,9 +600,9 @@ export default function RecordDetailPage() {
                 )}
 
                 {cat === "lab_report" && (
-                  <div className="mt-5 space-y-4 border-t border-slate-100 pt-4">
+                  <div className="mt-6 space-y-4 border-t border-slate-100 pt-4">
                     <p className="text-sm font-semibold text-navy-900">Laboratory report details</p>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field label="Laboratory / lab name">
                         <Input value={lab.lab_name} onChange={(e) => setLab({ ...lab, lab_name: e.target.value })} placeholder="e.g. City Diagnostics" />
                       </Field>
@@ -631,14 +631,14 @@ export default function RecordDetailPage() {
                               <button
                                 type="button"
                                 onClick={() => setResults((prev) => prev.filter((_, j) => j !== i))}
-                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                                 aria-label="Remove result"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             )}
                           </div>
-                          <div className="grid gap-2.5 sm:grid-cols-3">
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                             <Field label="Test name" required>
                               <Input
                                 value={r.test_name}
@@ -689,14 +689,14 @@ export default function RecordDetailPage() {
                 )}
 
                 {cat !== "prescription" && cat !== "lab_report" && (
-                  <div className="mt-5 border-t border-slate-100 pt-4">
+                  <div className="mt-6 border-t border-slate-100 pt-4">
                     <Field label="Summary / key information" required hint="A short factual summary of what this document says.">
                       <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="e.g. Discharge summary following tonsillectomy on 12 May 2026; advised soft diet and review in 2 weeks." />
                     </Field>
                   </div>
                 )}
 
-                <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
+                <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
                   <Checkbox
                     checked={confirmChecked}
                     onChange={setConfirmChecked}
@@ -737,7 +737,7 @@ export default function RecordDetailPage() {
             >
               {rec.category === "prescription" && rec.prescription ? (
                 <div className="space-y-4">
-                  <div className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     <p><span className="text-slate-500">Doctor:</span> <span className="font-medium">{rec.prescription.doctor_name || "Not recorded"}</span></p>
                     <p><span className="text-slate-500">PMDC:</span> {rec.prescription.doctor_pmdc || "—"}</p>
                     <p><span className="text-slate-500">Prescription date:</span> {fmtDate(rec.prescription.prescription_date)}</p>
@@ -746,7 +746,7 @@ export default function RecordDetailPage() {
                     <p><span className="text-slate-500">Code:</span> {rec.prescription.prescription_code}</p>
                   </div>
                   {rec.prescription.notes && <p className="text-sm"><span className="text-slate-500">Notes:</span> {rec.prescription.notes}</p>}
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <div className="overflow-x-auto rounded-lg border border-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                     <table className="data-table">
                       <thead>
                         <tr>
@@ -795,12 +795,12 @@ export default function RecordDetailPage() {
                 </div>
               ) : rec.category === "lab_report" && rec.lab_report ? (
                 <div className="space-y-3">
-                  <div className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     <p><span className="text-slate-500">Laboratory:</span> <span className="font-medium">{rec.lab_report.lab_name || "Not recorded"}</span></p>
                     <p><span className="text-slate-500">Report date:</span> {fmtDate(rec.lab_report.report_date)}</p>
                   </div>
                   {rec.lab_report.summary && <p className="text-sm text-slate-600">{rec.lab_report.summary}</p>}
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <div className="overflow-x-auto rounded-lg border border-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                     <table className="data-table">
                       <thead>
                         <tr>
@@ -818,13 +818,13 @@ export default function RecordDetailPage() {
                             <td>{r.result_value || "—"}</td>
                             <td>{r.unit || "—"}</td>
                             <td>{r.reference_range || "—"}</td>
-                            <td>{r.abnormal_flag ? <Badge tone={flagTone(r.abnormal_flag)}>{r.abnormal_flag}</Badge> : <span className="text-slate-400">—</span>}</td>
+                            <td>{r.abnormal_flag ? <Badge tone={flagTone(r.abnormal_flag)}>{r.abnormal_flag}</Badge> : <span className="text-slate-500">—</span>}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <Link href="/patient/labs" className="text-xs font-medium text-teal-700 hover:underline">
+                  <Link href="/patient/labs" className="tap-target text-xs font-medium text-teal-700 hover:underline">
                     View lab results &amp; trends →
                   </Link>
                 </div>
@@ -851,7 +851,7 @@ export default function RecordDetailPage() {
               actions={
                 <button
                   onClick={() => setShowText((s) => !s)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline"
+                  className="tap-target inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline"
                 >
                   {showText ? "Hide" : "Show"} {showText ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                 </button>
@@ -867,7 +867,7 @@ export default function RecordDetailPage() {
           )}
         </div>
 
-        <aside className="space-y-5">
+        <aside className="space-y-6">
           <Card title="Original files" subtitle={`${rec.documents.length} file(s) stored privately`}>
             {rec.documents.length === 0 ? (
               <p className="text-xs text-slate-500">No uploaded file is attached (manual entry).</p>
@@ -887,7 +887,7 @@ export default function RecordDetailPage() {
                           href={`/api/patient/records/${rec.id}/documents/${d.id}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 hover:underline"
+                          className="tap-target mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 hover:underline"
                         >
                           <Download className="h-3 w-3" /> Open original
                         </a>

@@ -69,7 +69,7 @@ export default function UploadRecordPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-3">
-        <Link href="/patient/records" className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
+        <Link href="/patient/records" className="tap-target inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-navy-900">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to records
         </Link>
       </div>
@@ -78,7 +78,7 @@ export default function UploadRecordPage() {
         subtitle="Add a prescription, laboratory report, radiology report, discharge summary or certificate. PDF, JPG or PNG."
       />
 
-      <Alert tone="info" className="mb-5">
+      <Alert tone="info" className="mb-6">
         <div className="flex gap-2">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
@@ -114,7 +114,7 @@ export default function UploadRecordPage() {
             <Field label="Document file (PDF, JPG or PNG, up to 10 MB)" required>
               <input type="hidden" aria-hidden="true" />
               <div
-                className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-7 text-center transition hover:border-teal-500 hover:bg-teal-50/40"
+                className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-8 text-center transition hover:border-teal-500 hover:bg-teal-50/40"
                 onClick={() => fileRef.current?.click()}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
@@ -145,7 +145,7 @@ export default function UploadRecordPage() {
               </div>
             </Field>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Document category" hint="Leave on Auto-detect to let MediFact classify it (you can change it before verifying).">
                 <Select value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="">Auto-detect</option>

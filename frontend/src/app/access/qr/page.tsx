@@ -77,7 +77,7 @@ function QrRedeemInner() {
               You now have access to <strong>{permission.patient_label || "the patient"}</strong>
               {permission.patient_code ? ` (${permission.patient_code})` : ""}.
             </Alert>
-            <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Patient</dt>
                 <dd className="mt-0.5 font-medium text-navy-900">{permission.patient_label || "Patient"}</dd>

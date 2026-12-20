@@ -124,7 +124,7 @@ export default function DoctorOverviewPage() {
 
       <ErrorNote message={error} onRetry={load} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Authorized patients" value={stats.authorized_patients} icon={<Users className="h-5 w-5" />} tone="teal" hint="Patients who shared records with you" />
         <StatCard label="Pending invitations" value={stats.pending_invitations} icon={<Mail className="h-5 w-5" />} tone="amber" hint="Awaiting patient response" />
         <StatCard label="Consultations" value={stats.total_consultations} icon={<Stethoscope className="h-5 w-5" />} tone="navy" />
@@ -134,22 +134,22 @@ export default function DoctorOverviewPage() {
       </div>
 
       {stats.authorized_patients === 0 && (
-        <Alert tone="info" className="mt-5">
+        <Alert tone="info" className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>You have no shared patients yet. Invite a patient by email, or ask them to share access with your doctor code <strong>{data.doctor.doctor_code}</strong>.</span>
-            <Link href="/doctor/invitations" className="font-semibold underline underline-offset-2">
+            <Link href="/doctor/invitations" className="tap-target font-semibold underline underline-offset-2">
               Invite a patient
             </Link>
           </div>
         </Alert>
       )}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card
           title="Pending follow-ups"
           subtitle="Finalized consultations with a follow-up date today or later"
           actions={
-            <Link href="/doctor/consultations" className="text-xs font-medium text-teal-700 hover:underline">
+            <Link href="/doctor/consultations" className="tap-target text-xs font-medium text-teal-700 hover:underline">
               All consultations <ArrowRight className="inline h-3 w-3" />
             </Link>
           }
@@ -160,7 +160,7 @@ export default function DoctorOverviewPage() {
             <ul className="divide-y divide-slate-100">
               {data.pending_follow_ups!.map((c) => (
                 <li key={c.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <Link href={patientHref(c)} className="flex items-center justify-between gap-3 transition hover:opacity-80">
+                  <Link href={patientHref(c)} className="flex min-h-[44px] items-center justify-between gap-3 transition hover:opacity-80">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-navy-900">{c.patient_label}</p>
                       <p className="truncate text-xs text-slate-500">
@@ -178,7 +178,7 @@ export default function DoctorOverviewPage() {
         <Card
           title="Upcoming appointments"
           actions={
-            <Link href="/doctor/appointments" className="text-xs font-medium text-teal-700 hover:underline">
+            <Link href="/doctor/appointments" className="tap-target text-xs font-medium text-teal-700 hover:underline">
               Manage <ArrowRight className="inline h-3 w-3" />
             </Link>
           }
@@ -205,7 +205,7 @@ export default function DoctorOverviewPage() {
         <Card
           title="Recent consultations"
           actions={
-            <Link href="/doctor/consultations" className="text-xs font-medium text-teal-700 hover:underline">
+            <Link href="/doctor/consultations" className="tap-target text-xs font-medium text-teal-700 hover:underline">
               View all <ArrowRight className="inline h-3 w-3" />
             </Link>
           }
@@ -234,7 +234,7 @@ export default function DoctorOverviewPage() {
         <Card
           title="Recent prescriptions"
           actions={
-            <Link href="/doctor/prescriptions" className="text-xs font-medium text-teal-700 hover:underline">
+            <Link href="/doctor/prescriptions" className="tap-target text-xs font-medium text-teal-700 hover:underline">
               View all <ArrowRight className="inline h-3 w-3" />
             </Link>
           }
@@ -245,7 +245,7 @@ export default function DoctorOverviewPage() {
             <ul className="divide-y divide-slate-100">
               {data.recent_prescriptions!.map((p) => (
                 <li key={p.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <Link href={`/doctor/prescriptions?id=${p.id}`} className="flex items-center justify-between gap-3 transition hover:opacity-80">
+                  <Link href={`/doctor/prescriptions?id=${p.id}`} className="flex min-h-[44px] items-center justify-between gap-3 transition hover:opacity-80">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-navy-900">{p.prescription_code}</p>
                       <p className="truncate text-xs text-slate-500">
@@ -270,7 +270,7 @@ export default function DoctorOverviewPage() {
             <ul className="space-y-2">
               {data.recently_accessed!.map((l) => (
                 <li key={l.id} className="flex items-start gap-2 rounded-lg border border-slate-100 px-3 py-2 text-xs">
-                  <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                   <div className="min-w-0">
                     <p className="font-medium text-navy-900">
                       {titleCase(l.action)} — {l.patient_label}
@@ -292,7 +292,7 @@ export default function DoctorOverviewPage() {
                 <li key={n.id} className={`py-2.5 first:pt-0 last:pb-0 ${n.read_at ? "" : "font-medium"}`}>
                   <p className="text-sm text-navy-900">{n.title}</p>
                   {n.body && <p className="mt-0.5 text-xs font-normal text-slate-600">{n.body}</p>}
-                  <p className="mt-1 text-[10px] text-slate-400">{fmtDateTime(n.created_at)}</p>
+                  <p className="mt-1 text-[10px] text-slate-500">{fmtDateTime(n.created_at)}</p>
                 </li>
               ))}
             </ul>

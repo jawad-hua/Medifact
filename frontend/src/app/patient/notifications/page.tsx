@@ -98,7 +98,7 @@ export default function NotificationsPage() {
                   </div>
                   {n.body && <p className="mt-1 text-xs leading-relaxed text-slate-600">{n.body}</p>}
                 </div>
-                <span className="shrink-0 text-[11px] text-slate-400">{fmtDateTime(n.created_at)}</span>
+                <span className="shrink-0 text-[11px] text-slate-600">{fmtDateTime(n.created_at)}</span>
               </div>
             </button>
           ))}

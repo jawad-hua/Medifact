@@ -182,8 +182,8 @@ export default function LabsPage() {
 
       <ErrorNote message={error} onRetry={loadLabs} />
 
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div className="min-w-0 space-y-5 lg:col-span-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <div className="min-w-0 space-y-6 lg:col-span-3">
           {loading ? (
             <Spinner label="Loading lab reports…" />
           ) : labs.length === 0 ? (
@@ -218,12 +218,12 @@ export default function LabsPage() {
                 }
                 padded={false}
               >
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                   <table className="data-table">
                     <thead>
                       <tr>
                         <th>Test</th>
-                        <th>Result</th>
+                        <th className="text-right">Result</th>
                         <th>Unit</th>
                         <th>Reference range</th>
                         <th>Flag / range status</th>
@@ -234,7 +234,7 @@ export default function LabsPage() {
                       {lab.results.map((r) => (
                         <tr key={r.id}>
                           <td className="font-medium">{r.test_name}</td>
-                          <td>{r.result_value ?? "—"}</td>
+                          <td className="text-right tabular-nums">{r.result_value ?? "—"}</td>
                           <td>{r.unit || "—"}</td>
                           <td>{r.reference_range || "—"}</td>
                           <td>
@@ -243,14 +243,14 @@ export default function LabsPage() {
                               {r.range_status && r.range_status !== "Unknown" ? (
                                 <Badge tone={flagTone(r.range_status)}>Range: {titleCase(r.range_status)}</Badge>
                               ) : !r.abnormal_flag ? (
-                                <span className="text-slate-400">—</span>
+                                <span className="text-slate-500">—</span>
                               ) : null}
                             </div>
                           </td>
                           <td className="whitespace-nowrap text-right">
                             <button
                               onClick={() => openExplanation(r.test_name, "en")}
-                              className="text-xs font-medium text-teal-700 hover:underline"
+                              className="tap-target text-xs font-medium text-teal-700 hover:underline"
                             >
                               Explain
                             </button>
@@ -260,13 +260,13 @@ export default function LabsPage() {
                     </tbody>
                   </table>
                 </div>
-                {lab.summary && <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600 sm:px-5">{lab.summary}</p>}
+                {lab.summary && <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600 sm:px-6">{lab.summary}</p>}
               </Card>
             ))
           )}
         </div>
 
-        <div className="min-w-0 space-y-5 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <Card
             title={
               <span className="flex items-center gap-2">
@@ -306,7 +306,7 @@ export default function LabsPage() {
                     )}
 
                     {trend.points.length > 0 && (
-                      <div className="overflow-x-auto rounded-lg border border-slate-200">
+                      <div className="overflow-x-auto rounded-lg border border-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                         <table className="data-table">
                           <thead>
                             <tr>
@@ -323,7 +323,7 @@ export default function LabsPage() {
                                 <td>{p.value ?? "—"}</td>
                                 <td>{p.unit || "—"}</td>
                                 <td>
-                                  {p.abnormal_flag ? <Badge tone={flagTone(p.abnormal_flag)}>{titleCase(p.abnormal_flag)}</Badge> : <span className="text-slate-400">—</span>}
+                                  {p.abnormal_flag ? <Badge tone={flagTone(p.abnormal_flag)}>{titleCase(p.abnormal_flag)}</Badge> : <span className="text-slate-500">—</span>}
                                 </td>
                               </tr>
                             ))}
@@ -374,7 +374,7 @@ export default function LabsPage() {
                   {explain.data.cached ? "Cached explanation" : "Generated and cached"}
                 </Badge>
                 <Badge tone="navy">Source: {explain.data.source}</Badge>
-                {explain.data.model && <span className="text-[11px] text-slate-400">{explain.data.model}</span>}
+                {explain.data.model && <span className="text-[11px] text-slate-500">{explain.data.model}</span>}
               </div>
               <div
                 className={`whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-sm leading-relaxed text-navy-900 ${explain.data.language === "ur" ? "text-right" : ""}`}
@@ -383,7 +383,7 @@ export default function LabsPage() {
                 {explain.data.explanation}
               </div>
               <p className="text-[11px] leading-relaxed text-slate-500">{explain.data.disclaimer}</p>
-              <p className="text-[10px] text-slate-400">
+              <p className="text-[10px] text-slate-500">
                 Explanations are cached per test and language to avoid repeated AI calls. Only your own verified result values are used.
               </p>
             </div>

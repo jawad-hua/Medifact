@@ -228,8 +228,8 @@ export default function SettingsPage() {
 
       <ErrorNote message={error} onRetry={load} />
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="min-w-0 space-y-5 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <Card
             title={
               <span className="flex items-center gap-2">
@@ -241,7 +241,7 @@ export default function SettingsPage() {
             <form onSubmit={saveProfile} className="space-y-4">
               {saveError && <Alert tone="error">{saveError}</Alert>}
               {saveNotice && <Alert tone="success">{saveNotice}</Alert>}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Full name" required>
                   <Input value={form.full_name} onChange={(e) => setField("full_name", e.target.value)} />
                 </Field>
@@ -295,7 +295,7 @@ export default function SettingsPage() {
                 ) : (
                   <div className="space-y-2">
                     {allergyRows.map((row, idx) => (
-                      <div key={idx} className="grid gap-2 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-[1fr_1fr_110px_auto]">
+                      <div key={idx} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-[1fr_1fr_110px_auto]">
                         <Input placeholder="Allergen (e.g. Penicillin)" value={row.allergen} onChange={(e) => setAllergyRows((r) => r.map((x, i) => (i === idx ? { ...x, allergen: e.target.value } : x)))} aria-label="Allergen" />
                         <Input placeholder="Reaction (e.g. rash)" value={row.reaction} onChange={(e) => setAllergyRows((r) => r.map((x, i) => (i === idx ? { ...x, reaction: e.target.value } : x)))} aria-label="Reaction" />
                         <Select value={row.severity} onChange={(e) => setAllergyRows((r) => r.map((x, i) => (i === idx ? { ...x, severity: e.target.value } : x)))} aria-label="Severity">
@@ -325,7 +325,7 @@ export default function SettingsPage() {
                 ) : (
                   <div className="space-y-2">
                     {conditionRows.map((row, idx) => (
-                      <div key={idx} className="grid gap-2 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-[1fr_150px_120px_auto]">
+                      <div key={idx} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-[1fr_150px_120px_auto]">
                         <Input placeholder="Condition (e.g. Type 2 diabetes)" value={row.name} onChange={(e) => setConditionRows((r) => r.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))} aria-label="Condition" />
                         <Input type="date" value={row.diagnosed_date} onChange={(e) => setConditionRows((r) => r.map((x, i) => (i === idx ? { ...x, diagnosed_date: e.target.value } : x)))} aria-label="Diagnosed date" />
                         <Select value={row.status} onChange={(e) => setConditionRows((r) => r.map((x, i) => (i === idx ? { ...x, status: e.target.value } : x)))} aria-label="Status">
@@ -384,7 +384,7 @@ export default function SettingsPage() {
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-6">
           <Card
             title={
               <span className="flex items-center gap-2">

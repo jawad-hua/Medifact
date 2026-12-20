@@ -57,7 +57,7 @@ export default function CalendarExportPage() {
         <FamilySelect members={members} value={family} onChange={setFamily} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 lg:col-span-2">
           <ErrorNote message={error} onRetry={load} />
           <Card
@@ -72,7 +72,7 @@ export default function CalendarExportPage() {
             {loading ? (
               <Spinner label="Loading your schedules…" />
             ) : scheduled.length === 0 ? (
-              <div className="p-5">
+              <div className="p-6">
                 <EmptyState
                   icon={<Pill className="h-8 w-8" />}
                   title="No active confirmed schedules"
@@ -82,7 +82,7 @@ export default function CalendarExportPage() {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {scheduled.map((m) => (
-                  <li key={m.id} className="px-4 py-3.5 sm:px-5">
+                  <li key={m.id} className="px-4 py-3.5 sm:px-6">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-navy-900">
@@ -100,7 +100,7 @@ export default function CalendarExportPage() {
                               </Badge>
                             ))}
                         </div>
-                        <p className="mt-1.5 text-[11px] text-slate-400">
+                        <p className="mt-1.5 text-[11px] text-slate-500">
                           {m.start_date ? `From ${fmtDate(m.start_date)}` : "Starts today"}
                           {m.end_date ? ` to ${fmtDate(m.end_date)}` : ""} ·{" "}
                           {m.source === "prescription_verified" ? "Verified prescription" : "Patient-reported manual entry"}

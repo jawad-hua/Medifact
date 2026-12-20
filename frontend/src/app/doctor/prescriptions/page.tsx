@@ -148,7 +148,7 @@ function RxForm({
       )}
       {error && <Alert tone="error">{error}</Alert>}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Prescription date">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
@@ -182,7 +182,7 @@ function RxForm({
                   </button>
                 )}
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Medicine name" required>
                   <Input value={r.medicine_name} onChange={(e) => updateRow(i, "medicine_name", e.target.value)} placeholder="e.g. Metformin" />
                 </Field>
@@ -260,7 +260,7 @@ function SignCard({ rx, onSigned }: { rx: Prescription; onSigned: (rx: Prescript
   }
 
   return (
-    <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+    <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
       <h3 className="flex items-center gap-1.5 text-sm font-semibold text-navy-900">
         <ShieldCheck className="h-4 w-4 text-teal-600" /> Electronically sign this prescription
       </h3>
@@ -330,7 +330,7 @@ function ReadOnlyRx({ rx, onRevise }: { rx: Prescription; onRevise: () => void }
         </Alert>
       )}
 
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <DetailItem label="Patient" value={rx.patient_label || rx.patient_name || "Patient"} />
         <DetailItem label="Prescription date" value={fmtDate(rx.prescription_date)} />
         <DetailItem label="Follow-up date" value={rx.follow_up_date ? fmtDate(rx.follow_up_date) : "—"} />
@@ -344,7 +344,7 @@ function ReadOnlyRx({ rx, onRevise }: { rx: Prescription; onRevise: () => void }
 
       <div>
         <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Medicines</h3>
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="w-full min-w-[640px] text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
@@ -546,14 +546,14 @@ function PrescriptionsPageInner() {
         subtitle="Create, review, electronically sign and revise prescriptions you issued. Drafts stay private until signed; every signed version is stored in the patient's verified medical records."
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className={`min-w-0 lg:order-1 lg:col-span-1 ${selectedId ? "order-2" : "order-1"}`}>
           <Card title="My prescriptions" subtitle="Prescriptions you created, including drafts and revisions.">
             {listError && (
               <Alert tone="error" className="mb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>{listError}</span>
-                  <button onClick={loadList} className="font-semibold underline underline-offset-2">
+                  <button onClick={loadList} className="tap-target font-semibold underline underline-offset-2">
                     Retry
                   </button>
                 </div>
@@ -561,10 +561,10 @@ function PrescriptionsPageInner() {
             )}
             <div className="mb-3 space-y-2">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code, patient or medicine…" className="pl-8" />
               </div>
-              <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <Select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="all">All statuses</option>
                 <option value="draft">Drafts</option>
                 <option value="signed">Signed</option>
@@ -615,7 +615,7 @@ function PrescriptionsPageInner() {
                       <p className="mt-0.5 text-xs text-slate-500">
                         {fmtDate(p.prescription_date)} · {p.items.length} medicine{p.items.length === 1 ? "" : "s"}
                       </p>
-                      <p className="mt-0.5 truncate text-[11px] text-slate-400">{p.items.map((i) => i.medicine_name).join(", ") || "No medicines"}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-500">{p.items.map((i) => i.medicine_name).join(", ") || "No medicines"}</p>
                     </button>
                   </li>
                 ))}
@@ -651,7 +651,7 @@ function PrescriptionsPageInner() {
               subtitle={
                 <span>
                   {rx.patient_label || rx.patient_name || "Patient"} · {fmtDate(rx.prescription_date)} ·{" "}
-                  <Link href={patientHref} className="font-medium text-teal-700 hover:underline">
+                  <Link href={patientHref} className="tap-target font-medium text-teal-700 hover:underline">
                     Open patient
                   </Link>
                 </span>

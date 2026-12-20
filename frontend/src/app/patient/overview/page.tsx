@@ -54,6 +54,8 @@ interface Dashboard {
   allergies: Allergy[];
 }
 
+const CUMULATIVE_ACTIVITIES = new Set(["walking_minutes", "exercise_minutes", "water_glasses"]);
+
 export default function PatientOverviewPage() {
   const { me } = usePortal();
   const [data, setData] = useState<Dashboard | null>(null);
@@ -120,20 +122,20 @@ export default function PatientOverviewPage() {
       <ErrorNote message={error} onRetry={load} />
 
       {data.completion.percent < 100 && (
-        <Alert tone="info" className="mb-5">
+        <Alert tone="info" className="mb-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
               Your profile is <strong>{data.completion.percent}% complete</strong>. Missing:{" "}
               {data.completion.missing.map((m) => titleCase(m)).join(", ")}.
             </span>
-            <Link href="/patient/settings" className="font-semibold text-teal-700 underline underline-offset-2">
+            <Link href="/patient/settings" className="tap-target font-semibold text-teal-700 underline underline-offset-2">
               Complete profile
             </Link>
           </div>
         </Alert>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total records" value={stats.total_records} hint={`${stats.verified_records} verified`} icon={<FileText className="h-5 w-5" />} tone="navy" />
         <StatCard
           label="Awaiting verification"
@@ -157,7 +159,7 @@ export default function PatientOverviewPage() {
         />
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card
           className="lg:col-span-2"
           title={
@@ -167,7 +169,7 @@ export default function PatientOverviewPage() {
           }
           subtitle={`Only schedules you explicitly confirmed appear here (${data.today})`}
           actions={
-            <Link href="/patient/medications" className="text-xs font-medium text-teal-700 hover:underline">
+            <Link href="/patient/medications" className="tap-target text-xs font-medium text-teal-700 hover:underline">
               Manage medications
             </Link>
           }
@@ -189,10 +191,10 @@ export default function PatientOverviewPage() {
                 <li key={`${d.schedule_id}-${d.dose_date}`} className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                   <div className="w-14 shrink-0 text-center">
                     <p className="text-sm font-semibold text-navy-900">{d.time ? d.time.slice(0, 5) : "—"}</p>
-                    <p className="text-[10px] uppercase tracking-wide text-slate-400">{d.slot}</p>
+                    <p className="text-[10px] uppercase tracking-wide text-slate-500">{d.slot}</p>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-navy-900">
+                  <div className="min-w-[10rem] flex-1">
+                    <p className="truncate text-sm font-medium text-navy-900" title={`${d.medicine_name} ${d.strength || ""}`.trim()}>
                       {d.medicine_name} {d.strength ? <span className="font-normal text-slate-600">{d.strength}</span> : null}
                     </p>
                     <p className="truncate text-xs text-slate-500">
@@ -201,7 +203,7 @@ export default function PatientOverviewPage() {
                     </p>
                   </div>
                   {d.status === "pending" ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex w-full flex-wrap items-center gap-2 pl-[4.25rem] sm:w-auto sm:pl-0" role="group" aria-label={`Record dose: ${d.medicine_name}`}>
                       {d.is_overdue && <Badge tone="amber">Overdue</Badge>}
                       <Button
                         size="xs"
@@ -286,22 +288,22 @@ export default function PatientOverviewPage() {
             </div>
           </dl>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-xs">
-            <Link href="/patient/settings" className="font-medium text-teal-700 hover:underline">
+            <Link href="/patient/settings" className="tap-target font-medium text-teal-700 hover:underline">
               Edit profile
             </Link>
             <span className="text-slate-300">·</span>
-            <Link href="/patient/settings" className="font-medium text-teal-700 hover:underline">
+            <Link href="/patient/settings" className="tap-target font-medium text-teal-700 hover:underline">
               Download summary PDF
             </Link>
           </div>
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card
           title="Recent records"
           actions={
-            <Link href="/patient/records" className="text-xs font-medium text-teal-700 hover:underline">
+            <Link href="/patient/records" className="tap-target text-xs font-medium text-teal-700 hover:underline">
               View all <ArrowRight className="inline h-3 w-3" />
             </Link>
           }
@@ -323,12 +325,12 @@ export default function PatientOverviewPage() {
                 <li key={r.id}>
                   <Link href={`/patient/records/${r.id}`} className="flex items-center justify-between gap-3 py-2.5 transition hover:bg-slate-50/60">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-navy-900">{r.title}</p>
+                      <p className="truncate text-sm font-medium text-navy-900" title={r.title}>{r.title}</p>
                       <p className="text-xs text-slate-500">
                         {titleCase(r.category)} · {fmtDate(r.document_date)}
                       </p>
                     </div>
-                    <Badge tone={statusTone(r.processing_status)}>{titleCase(r.processing_status)}</Badge>
+                    <Badge tone={statusTone(r.processing_status)} className="shrink-0 whitespace-nowrap">{titleCase(r.processing_status)}</Badge>
                   </Link>
                 </li>
               ))}
@@ -336,11 +338,11 @@ export default function PatientOverviewPage() {
           )}
         </Card>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-6">
           <Card
             title="Recent lab reports"
             actions={
-              <Link href="/patient/labs" className="text-xs font-medium text-teal-700 hover:underline">
+              <Link href="/patient/labs" className="tap-target text-xs font-medium text-teal-700 hover:underline">
                 Labs &amp; trends
               </Link>
             }
@@ -354,13 +356,13 @@ export default function PatientOverviewPage() {
                     <div className="flex min-w-0 items-center gap-2">
                       <FlaskConical className="h-4 w-4 shrink-0 text-teal-600" />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-navy-900">{l.lab_name || "Laboratory report"}</p>
+                        <p className="truncate text-sm font-medium text-navy-900" title={l.lab_name || undefined}>{l.lab_name || "Laboratory report"}</p>
                         <p className="text-xs text-slate-500">
                           {fmtDate(l.report_date)} · {l.result_count} result(s)
                         </p>
                       </div>
                     </div>
-                    {l.flagged_count > 0 ? <Badge tone="amber">{l.flagged_count} flagged</Badge> : <Badge tone="green">No flags</Badge>}
+                    {l.flagged_count > 0 ? <Badge tone="amber" className="shrink-0 whitespace-nowrap">{l.flagged_count} flagged</Badge> : <Badge tone="green" className="shrink-0 whitespace-nowrap">No flags</Badge>}
                   </li>
                 ))}
               </ul>
@@ -391,12 +393,12 @@ export default function PatientOverviewPage() {
       </div>
 
       {(data.recent_visits.length > 0 || Object.keys(data.activity_summary_7d).length > 0) && (
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {data.recent_visits.length > 0 && (
             <Card
               title="Recent consultations"
               actions={
-                <Link href="/patient/timeline" className="text-xs font-medium text-teal-700 hover:underline">
+                <Link href="/patient/timeline" className="tap-target text-xs font-medium text-teal-700 hover:underline">
                   Timeline
                 </Link>
               }
@@ -419,20 +421,28 @@ export default function PatientOverviewPage() {
               title="Wellness this week"
               subtitle="Self-reported; kept separate from medical records"
               actions={
-                <Link href="/patient/activities" className="text-xs font-medium text-teal-700 hover:underline">
+                <Link href="/patient/activities" className="tap-target text-xs font-medium text-teal-700 hover:underline">
                   Activities
                 </Link>
               }
             >
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(data.activity_summary_7d).map(([type, s]) => (
-                  <div key={type} className="rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2">
-                    <p className="text-[11px] uppercase tracking-wide text-slate-500">{titleCase(type)}</p>
-                    <p className="text-sm font-semibold text-navy-900">
-                      {s.total} {s.unit || ""} <span className="text-xs font-normal text-slate-500">/ {s.count} entr{s.count === 1 ? "y" : "ies"}</span>
-                    </p>
-                  </div>
-                ))}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {Object.entries(data.activity_summary_7d).map(([type, s]) => {
+                  // Measurements (BP, heart rate, weight, sleep) are averaged; counts (minutes, glasses) are totalled.
+                  const cumulative = CUMULATIVE_ACTIVITIES.has(type);
+                  const value = cumulative || !s.count ? s.total : Math.round((s.total / s.count) * 10) / 10;
+                  return (
+                    <div key={type} className="min-w-0 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2">
+                      <p className="truncate text-[11px] uppercase tracking-wide text-slate-500">{titleCase(type)}</p>
+                      <p className="text-sm font-semibold text-navy-900">
+                        {value} {s.unit || ""}{" "}
+                        <span className="text-xs font-normal text-slate-500">
+                          {cumulative ? "total" : "avg"} · {s.count} entr{s.count === 1 ? "y" : "ies"}
+                        </span>
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             </Card>
           )}
@@ -440,14 +450,14 @@ export default function PatientOverviewPage() {
       )}
 
       {data.stats.pending_review > 0 && (
-        <Alert tone="warn" className="mt-5">
+        <Alert tone="warn" className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
               <ClipboardList className="mr-1 inline h-4 w-4" />
               You have <strong>{data.stats.pending_review}</strong> uploaded record(s) awaiting your verification. Extracted content is not
               treated as confirmed until you review it.
             </span>
-            <Link href="/patient/records?status=review" className="font-semibold underline underline-offset-2">
+            <Link href="/patient/records?status=review" className="tap-target font-semibold underline underline-offset-2">
               Review now
             </Link>
           </div>

@@ -89,7 +89,7 @@ export default function MedicalRecordsSearchPage() {
         <FamilySelect members={members} value={family} onChange={(v) => { setFamily(v); if (q.trim()) run(q); }} />
       </div>
 
-      <Card className="mb-5">
+      <Card className="mb-6">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -98,7 +98,7 @@ export default function MedicalRecordsSearchPage() {
           className="flex flex-wrap items-center gap-2"
         >
           <div className="relative min-w-[240px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               className="pl-9"
               placeholder="Search your records — e.g. hemoglobin, Panadol, allergy, last lab report…"
@@ -112,13 +112,13 @@ export default function MedicalRecordsSearchPage() {
           </Button>
         </form>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Try</span>
+          <span className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Try</span>
           {SUGGESTIONS.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setQ(s)}
-              className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+              className="tap-target rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
             >
               {s}
             </button>
@@ -168,7 +168,7 @@ export default function MedicalRecordsSearchPage() {
                         <Badge tone={r.retrieval === "bm25" ? "violet" : "teal"}>
                           {r.retrieval === "bm25" ? "BM25 relevance" : "Structured intent match"}
                         </Badge>
-                        {r.score != null && <span className="text-[10px] text-slate-400">score {r.score}</span>}
+                        {r.score != null && <span className="text-[10px] text-slate-500">score {r.score}</span>}
                       </div>
                       <h3 className="mt-1.5 text-sm font-semibold text-navy-900">{r.label}</h3>
                       <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">
@@ -178,7 +178,7 @@ export default function MedicalRecordsSearchPage() {
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
                       {r.date && <span className="text-xs text-slate-500">{fmtDate(r.date)}</span>}
                       {r.record_id && (
-                        <Link href={`/patient/records/${r.record_id}`} className="text-xs font-medium text-teal-700 hover:underline">
+                        <Link href={`/patient/records/${r.record_id}`} className="tap-target text-xs font-medium text-teal-700 hover:underline">
                           Open record
                         </Link>
                       )}

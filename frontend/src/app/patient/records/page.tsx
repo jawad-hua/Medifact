@@ -134,10 +134,10 @@ function RecordsInner() {
         )}
       </div>
 
-      <Card className="mb-5">
+      <Card className="mb-6">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               className="pl-9"
               placeholder="Search title, text, medicine, doctor, lab…"
@@ -145,7 +145,7 @@ function RecordsInner() {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <Select className="w-auto min-w-[170px]" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <Select aria-label="Filter by category" className="w-auto min-w-[170px]" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {RECORD_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -175,7 +175,7 @@ function RecordsInner() {
           )}
         </div>
         {showAdvanced && (
-          <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-5">
             <Field label="Doctor name">
               <Input value={doctor} onChange={(e) => setDoctor(e.target.value)} placeholder="e.g. Ayesha Khan" />
             </Field>
@@ -201,7 +201,7 @@ function RecordsInner() {
         {loading ? (
           <Spinner label="Loading records…" />
         ) : shown.length === 0 ? (
-          <div className="p-5">
+          <div className="p-6">
             <EmptyState
               icon={<FileText className="h-8 w-8" />}
               title={reviewOnly ? "Nothing awaiting verification" : "No records found"}
@@ -218,7 +218,7 @@ function RecordsInner() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
             <table className="data-table">
               <thead>
                 <tr>
@@ -249,12 +249,12 @@ function RecordsInner() {
                     </td>
                     <td className="text-slate-600">{r.documents.length}</td>
                     <td className="whitespace-nowrap text-right">
-                      <Link href={`/patient/records/${r.id}`} className="text-xs font-medium text-teal-700 hover:underline">
+                      <Link href={`/patient/records/${r.id}`} className="tap-target text-xs font-medium text-teal-700 hover:underline">
                         {r.requires_review ? "Review" : "Open"}
                       </Link>
                       <button
                         onClick={() => deleteRecord(r)}
-                        className="ml-3 text-xs font-medium text-rose-600 hover:underline"
+                        className="tap-target ml-3 text-xs font-medium text-rose-600 hover:underline"
                       >
                         Delete
                       </button>

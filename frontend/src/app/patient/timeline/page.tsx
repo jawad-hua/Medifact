@@ -120,14 +120,14 @@ export default function TimelinePage() {
           </Select>
         </div>
         <form
-          className="flex flex-1 items-center gap-2 sm:min-w-[240px]"
+          className="flex basis-full items-center gap-2 sm:min-w-[240px] sm:flex-1 sm:basis-auto"
           onSubmit={(e) => {
             e.preventDefault();
             setAppliedQ(q.trim());
           }}
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search timeline…" className="pl-8" />
           </div>
         </form>
@@ -167,7 +167,7 @@ export default function TimelinePage() {
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-navy-900">{e.title}</p>
                               <p className="mt-0.5 text-xs text-slate-500">{e.subtitle}</p>
-                              <p className="mt-1 text-[11px] text-slate-400">
+                              <p className="mt-1 text-[11px] text-slate-500">
                                 {fmtDate(e.date)} · {e.source} · {e.author}
                               </p>
                             </div>
