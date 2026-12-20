@@ -13,18 +13,18 @@ Test: `cd backend && pytest -q tests/test_seed_demo.py`
    - The only direct ORM writes allowed are *time-shifting* fields that the API intentionally does not accept from clients (e.g. `uploaded_at`, a grant's `expires_at` in the past, an adherence `recorded_at`). Log every one in the script header.
 2. **Synthetic only.** Fictional people, doctors, clinics, labs and PMDC numbers (`PMDC-00000-X` style). Every generated document carries the text "Synthetic demo document".
 3. **Relative dates.** Every date is computed from `today` (`date.today() - timedelta(days=N)`), so the demo always looks current.
-4. **`--reset` safety.** Deletes only users whose email is in `DEMO_EMAILS` (all end in `@medifact.test`) and their owned data. Never touch other users.
-5. **Idempotent.** Running the seed twice gives the same state: the script always resets demo accounts first, then rebuilds. Without `--reset` it refuses to run if demo accounts already exist (prints a hint) unless `--if-missing` is passed.
+4. **`--reset` safety.** Deletes only users whose email is in `DEMO_EMAILS` (all end in `@medifact.example`; `.test` is rejected by the app's email validator, `.example` is RFC 2606-reserved) and their owned data. Never touch other users.
+5. **Idempotent.** Running the seed twice gives the same state: the script always resets demo accounts first, then rebuilds. Without `--reset` it refuses to run if demo accounts already exist (prints a hint and exits 1). `--reset-only` removes demo accounts and stops.
 6. Print a summary at the end (counts per entity + demo login emails).
 
 ## Demo accounts
 | Role | Email | Name |
 |---|---|---|
-| Patient | `ayesha.demo@medifact.test` | Ayesha Khan, 47, F, B+, Islamabad |
+| Patient | `ayesha.demo@medifact.example` | Ayesha Khan, 47, F, B+, Islamabad |
 | Family member (under Ayesha) | — | Bilal Ahmed, Father, 74, M |
-| Doctor (verified via admin review API) | `dr.imran.demo@medifact.test` | Dr. Imran Siddiqui, MBBS FCPS, Consultant Physician, PMDC-00000-X |
-| Doctor (pending → lock screen) | `dr.sana.demo@medifact.test` | Dr. Sana Rehman |
-| Onboarding demo patient | `new.patient.demo@medifact.test` | (not onboarded; used to show `/patient/onboarding`) |
+| Doctor (verified via admin review API) | `dr.imran.demo@medifact.example` | Dr. Imran Siddiqui, MBBS FCPS, Consultant Physician, PMDC-00000-X |
+| Doctor (pending → lock screen) | `dr.sana.demo@medifact.example` | Dr. Sana Rehman |
+| Onboarding demo patient | `new.patient.demo@medifact.example` | (not onboarded; used to show `/patient/onboarding`) |
 
 ## Data inventory (Ayesha, last 12 months)
 - Profile: allergy Penicillin; conditions Type 2 diabetes, Hypertension (patient-reported); fictional emergency contact.
