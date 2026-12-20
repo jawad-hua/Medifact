@@ -2,6 +2,42 @@
 
 Chronological record of how MediFact AI was built, including decisions, bugs found, and verification results. Latest entries first.
 
+## 2026-12-20 — HCI polish, demo data & demo video
+
+Branch `feature/hci-demo-video`. Goal: make the app demo-ready (usability/accessibility polish), seed one realistic synthetic patient story, and produce a narrated demo video with one command. No changes to colors, fonts, logo, sidebar design, routes, API contracts, business logic, DB schema or deployment config.
+
+### What was done
+
+- **HCI audit and fixes** (`docs/HCI_AUDIT.md`, screenshots in `docs/hci/before|after/`): 21 findings at 390/768/1440 px; every severity 3–4 item fixed, mostly in shared components (`ui.tsx`, `Portal.tsx`, `globals.css`). Highlights: ≥44 px touch targets on mobile, text contrast (`slate-400` text → `slate-500`/`600`), keyboard-focusable scroll regions, accessible names on filter selects and icon buttons, chart summaries for screen readers, spacing snapped to the 4/8 scale, explicit `grid-cols-1` on responsive grids, wellness card shows averages for non-cumulative measures.
+- **Automated UI checks** (`demo_video/tests/`): axe (WCAG 2.2 A/AA, no serious/critical) and layout (no horizontal scroll, no element overflow, ≥40 px targets at 390 px) on every route for patient, doctor, pending doctor, admin and onboarding roles; route coverage test for the video.
+- **Demo data** (`backend/scripts/seed_demo.py`, `demo_content.py`, `make_demo_docs.py`, test `tests/test_seed_demo.py`): Ayesha Khan (+ father Bilal Ahmed), verified Dr. Imran Siddiqui, pending Dr. Sana Rehman, created through the real API (in-process `TestClient`) so OCR, extraction, encryption and audit paths all run.
+- **Demo video pipeline** (`demo_video/`): `scenes.yaml` (26 scenes, all 40 routes), Playwright recorder with visible cursor/click ripple/highlights, Kokoro TTS male voice, ffmpeg render (alignment, −16 LUFS, fades, SRT, burned-in subtitles, highlights cut) and automated QA (`out/qa_report.md`, contact sheet).
+- **Claude Code skills** (`.claude/skills/`) and `CLAUDE.md` section describing the above.
+
+### Decisions (made without asking, per the brief)
+
+- **Demo emails use `@medifact.example`** instead of `.test`: the backend's `EmailStr` validation rejects the `.test` TLD; `.example` is also RFC 2606-reserved.
+- **Synthetic documents are generated at seed time** (Pillow images / ReportLab PDFs in `demo_video/assets/docs/`, gitignored) so their dates stay relative to "today"; only a README is committed.
+- **Seed uses the app's own API in-process** (FastAPI `TestClient`, rate limiting off for the script only). Two logged time-shifts go directly through the ORM because the API cannot create historical data: one grant's `expires_at` is moved into the past (to show an *expired* grant) and records' `uploaded_at`/`created_at` are back-dated to their document dates.
+- **`--reset` deletes only the five demo accounts** (patients via `DELETE /api/patient/account`, demo doctors by email); a non-demo user survives (tested).
+- **Notifications:** 13 are created by real actions; older ones are marked read so exactly the 5 newest stay unread.
+- **Panadol SOS** is stored as a paused medication with a custom ("as needed") schedule so it is listed but never generates scheduled doses.
+- **Assistant questions:** in local deterministic mode (no Groq/Gemini key) the retrieval answers "latest lipid profile" and "when was my last HbA1c" poorly, so the seeded questions are "What is my latest cholesterol result?" / "Who prescribed Concor 10mg?" and the live video questions are "Which medicines am I currently taking?" / "What were my HbA1c results?" (4 cited values).
+- **Screenshots and video use the production build** (`npm run build && npm run start`) so dev overlays and compile pauses never appear.
+- **ffmpeg comes from `ffmpeg-static`/`ffprobe-static`** (dev dependency in `demo_video/`) because no system ffmpeg was installed and `sudo` was not available; a system ffmpeg is used automatically when present.
+- **Video timing:** the recorder logs app waits longer than 1.5 s (OCR, AI, page loads); the renderer plays those spans at up to 4× (compressed to ~2.5 s) and the rest at up to 2×, then freezes the last frame if narration is longer. The highlights cut uses the brief's 11 scenes with a shorter `highlight_narration` each.
+- **TTS:** Kokoro (`am_michael`, local, free, no network after the first model download) is the default; edge-tts and ElevenLabs remain as fallbacks.
+- **Screenshot PNGs are quantized** (`backend/scripts/compress_pngs.py`, 256 colours) to keep `docs/hci/` around 20 MB instead of 57 MB.
+- **New `tap-target` CSS utility** (min 44×44 px below 640 px only) instead of per-page padding hacks; desktop sizes are unchanged.
+- **`/auth/callback` is exempt from video coverage**: it is a Google OAuth spinner-and-redirect page and OAuth is not configured locally.
+
+### Noticed, not fixed
+
+- Medication schedule times are interpreted as **UTC** by the missed-dose sweep (`datetime.combine(d, t, tzinfo=timezone.utc)`), while the ICS export uses Asia/Karachi. Doses can be marked missed at the wrong local time. Not demo-blocking.
+- Two backend tests fail on a clean `main` as well (unrelated to this branch): `test_automatic_missed_dose_detection_after_three_hours` (depends on time of day, same UTC issue) and `test_bilingual_and_urdu_summary_pdf` (expects a "Safety disclaimer" string / Urdu font on the host).
+- Consultation cards show the author's name without the "Dr." prefix (HCI audit #19).
+- The signed-prescription line prints the PMDC label twice ("PMDC PMDC-00000-X") because the stored number already contains the prefix.
+
 ## 2026-12-18 — Responsive/mobile audit and QR endpoint fix
 
 - Audited all patient, doctor, admin, login, and QR pages for laptop and mobile layout risks: fixed-width elements, multi-column grids, grid min-content blow-out around tables/charts, overflow wrappers, touch targets, and modal/drawer behavior.

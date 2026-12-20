@@ -145,3 +145,45 @@ Latest verification: **90 backend tests passed** (`python -m pytest backend/test
 ### Known testing limitations
 - No live Groq/Gemini key is used in tests; provider failover, token logging and MockLLM are tested with deterministic monkeypatched providers. Dual OCR/vision fallback is tested with simulated OCR/vision outputs because Tesseract is not installed locally.
 - No real-browser Playwright/Cypress suite is included; page shells and client code are covered by typecheck, production build and static/route integration tests plus backend E2E workflow tests.
+
+## 8. HCI polish, demo data & demo video (2026-12-20)
+
+Branch `feature/hci-demo-video`.
+
+### Backend
+- `cd backend && pytest -q` → **89 passed, 2 failed**. The new `tests/test_seed_demo.py` passes (seed counts, verified + pending doctors, exactly one pending upload, grant statuses active/expired/revoked, idempotent re-seed, `--reset` leaves non-demo users untouched).
+- The 2 failures also fail on a clean `main` checkout of this machine (baseline: 88 passed, 2 failed) and are not caused by this branch:
+  - `test_enhancements.py::test_automatic_missed_dose_detection_after_three_hours`: depends on the time of day because schedule times are interpreted as UTC by the missed-dose sweep.
+  - `test_enhancements.py::test_bilingual_and_urdu_summary_pdf`: asserts a "Safety disclaimer" string that depends on the host's Urdu font discovery.
+
+### Frontend
+- `npx tsc --noEmit`: clean. `npm run build`: succeeded, 41 routes.
+
+### Real-browser UI checks (Playwright, `cd demo_video && npx playwright test`)
+Runs against the production build with seeded demo data for every route and role (patient, doctor, pending doctor, admin, onboarding).
+
+| Suite | Before fixes | After fixes |
+|---|---|---|
+| `a11y.spec.ts`: axe WCAG 2.0/2.1/2.2 A+AA, no serious/critical at 1440 and 390 px | 4 pass / 72 fail | **76 / 76 pass** |
+| `layout.spec.ts`: no horizontal scroll, no overflowing elements, targets ≥ 40 px at 390 px | 77 pass / 37 fail | **114 / 114 pass** |
+| `coverage.spec.ts`: every route appears in a demo scene | n/a | **pass** (40 routes, `/auth/callback` exempt) |
+
+Most common axe findings before the fixes: label-content-name-mismatch (66), color-contrast (60), scrollable-region-focusable (9), select-name (6), definition-list (2). Layout exceptions (logged in the spec): native checkboxes (their label row is the 44 px target) and footer text links. Full audit: `docs/HCI_AUDIT.md`.
+
+### Demo video QA
+`npm run demo:qa` writes `demo_video/out/qa_report.md` (not committed). Results of the final run:
+
+| Check | Result |
+|---|---|
+| Scenes recorded | 26/26 (no retries needed on the final run) |
+| Route coverage | all 40 routes shown; `/auth/callback` exempt (OAuth redirect) |
+| Frames (midpoint + end of every scene) | none blank; no spinner, error or 404 text; every scene's expected text present |
+| Audio | every narration fits its scene; −16.4 LUFS (target −16), true peak −1.3 dBTP; no silence > 4 s outside the title/closing cards |
+| Full walkthrough | 8.39 min (target 8–10) |
+| Highlights | 2.61 min (target 2.5–3), scenes B2, C1, C2, C5, C6, C8, C12, C13, D3, D4, F1 |
+| AI mode during capture | `local_retrieval`: no Groq/Gemini key, deterministic local answers |
+| Voice | Kokoro `am_michael` (male), about 140 wpm |
+
+The contact sheet and key end frames (verified record, cited assistant answer, signed prescription, approved doctor) and the burned-in subtitles were also reviewed by eye. Fixes made after review: removed a false "not found" error match on landing-page copy, capped silent padding after narration, resized subtitles (41 px, navy box), and corrected one narration line to match the on-screen action.
+
+`npx playwright test` total on the final build: **191 passed** (76 a11y + 114 layout + 1 coverage).

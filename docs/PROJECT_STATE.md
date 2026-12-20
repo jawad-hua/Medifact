@@ -114,3 +114,11 @@ All 25 requested additional capabilities are implemented end-to-end and integrat
 - Urdu PDF uses font discovery on the host (Arial/Tahoma/Noto/DejaVu) with a built-in shaping fallback; a host with no Arabic-capable font would need `URDU_FONT_PATH` set.
 - No real-browser E2E automation (Playwright) yet; production build + route coverage + backend E2E workflow are automated.
 - OpenCV (`opencv-python-headless` + `numpy`) is an optional local dependency (`backend/requirements-ocr.txt`) because including it in the Vercel serverless bundle exceeded the 500 MB function limit. On Vercel the same preprocessing pipeline runs through the built-in Pillow fallback (and vision fallback handles OCR when Tesseract is unavailable).
+
+## HCI polish, demo data & demo video snapshot (2026-12-20)
+
+- **Usability/accessibility:** HCI audit of every route at 390/768/1440 px (`docs/HCI_AUDIT.md`, before/after screenshots in `docs/hci/`). All severity 3–4 issues fixed; axe (WCAG 2.2 AA) and mobile layout checks pass on all routes in a real browser.
+- **Demo data:** `python -m scripts.seed_demo --reset` creates a synthetic patient (Ayesha Khan) with a family member, a verified and a pending doctor, a year of records, labs, medicines, adherence, activities, grants, QR, consultations, a signed e-prescription, an appointment, an invitation, an assistant conversation and notifications, all through the real API.
+- **Demo video:** `cd demo_video && npm run demo:video` records, narrates (male Kokoro voice), renders and QA-checks a full walkthrough and a highlights cut. MP4s are generated locally and never committed.
+- **Tooling:** dev-only, isolated in `demo_video/` (Playwright, axe, Kokoro, ffmpeg-static). No new runtime dependencies in `frontend/` or `backend/`.
+- **Known issues kept as-is:** UTC interpretation of medication schedule times; two time/host-dependent backend tests; consultation author shown without "Dr." (see `docs/DEVELOPMENT_LOG.md`, "Noticed, not fixed").

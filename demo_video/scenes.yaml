@@ -83,8 +83,8 @@ scenes:
     highlight: true
     min_seconds: 24
     expect_text: ["Verified"]
-    narration: "Now Ayesha uploads a photo of a new prescription. MediFact reads the text and proposes the doctor, date and medicines, but nothing is saved as medical information until she checks it. She corrects one field, confirms that it matches the original, and verifies the record. A clear status shows which records are verified and which still need her review."
-    highlight_narration: "She uploads a photo of a new prescription. MediFact reads it and proposes the doctor, the date and the medicines. Nothing counts as medical information until Ayesha compares it with the original, corrects anything that is wrong, and verifies the record herself."
+    narration: "Now Ayesha uploads a photo of a new prescription. MediFact reads the text and proposes the doctor, date and medicines, but nothing is saved as medical information until she checks it. She adds a note from the doctor's advice, confirms that everything matches the original, and verifies the record. A clear status shows which records are verified and which still need her review."
+    highlight_narration: "She uploads a photo of a new prescription. MediFact reads it and proposes the doctor, the date and the medicines. Nothing counts as medical information until Ayesha compares it with the original, fixes anything that is wrong, and verifies the record herself."
     actions:
       - goto: /patient/records/upload
       - pause: 800
@@ -155,7 +155,7 @@ scenes:
     min_seconds: 22
     expect_text: ["Adherence"]
     narration: "Medicines are scheduled only from verified prescriptions, at times the patient confirms. On today's schedule Ayesha marks her morning dose as taken. Doses that are not marked within a few hours are counted as missed. The adherence history shows how consistently she has taken her medicines over the last three weeks, about eighty five percent."
-    highlight_narration: "Medicines are scheduled only from verified prescriptions, at times she confirms. Ayesha marks today's morning dose as taken, and her adherence history updates."
+    highlight_narration: "Medicines are scheduled only from verified prescriptions, at times she confirms. Ayesha marks today's morning dose as taken, and her adherence history updates. Missed doses are tracked automatically."
     actions:
       - goto: /patient/medications
       - pause: 1200
@@ -227,7 +227,7 @@ scenes:
     min_seconds: 24
     expect_text: ["HbA1c"]
     narration: "The health assistant answers questions from Ayesha's own records. She asks which medicines she is taking, and then about her HbA1c results. Every answer lists its sources, and the assistant explains records; it does not diagnose or change doses."
-    highlight_narration: "The assistant answers questions from Ayesha's own records only. Every answer lists its sources, and it never diagnoses or changes doses."
+    highlight_narration: "The assistant answers questions from Ayesha's own records only. Every answer lists its sources, and it never diagnoses or changes doses. Here it lists four HbA1c results, each with its report and date."
     actions:
       - goto: /patient/assistant
       - pause: 800
@@ -326,7 +326,7 @@ scenes:
     min_seconds: 18
     expect_text: ["Export"]
     narration: "Before a visit, Ayesha chooses the sections and the language, English, Urdu or both, and downloads a summary PDF with a clear safety note. She can also export all of her data, including the original files, at any time."
-    highlight_narration: "Before a visit she downloads a summary PDF in English, Urdu or both, with a clear safety note."
+    highlight_narration: "Before a visit she downloads a summary PDF in English, Urdu or both, with a clear safety note. She can also export all of her data, with the original files, at any time."
     actions:
       - goto: /patient/summary
       - pause: 1000

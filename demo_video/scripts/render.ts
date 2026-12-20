@@ -157,8 +157,9 @@ function concat(segments: SegmentInfo[], name: string): { mp4: string; srt: stri
   fs.writeFileSync(srtFile, srt(segments));
   if (SKIP_BURN) return { mp4, srt: srtFile };
   const subtitled = path.join(OUT, `${name}_subtitled.mp4`);
-  const style = "FontName=DejaVu Sans,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H80152B45,BackColour=&H990B2545," +
-    "BorderStyle=4,Outline=1,Shadow=0,MarginV=36,Alignment=2";
+  // libass sizes are relative to a 288-line canvas: FontSize 11 ≈ 41 px at 1080p. Opaque navy box (BorderStyle 3).
+  const style = "FontName=DejaVu Sans,FontSize=11,PrimaryColour=&H00FFFFFF,OutlineColour=&H2045250B,BackColour=&H2045250B," +
+    "BorderStyle=3,Outline=5,Shadow=0,MarginV=18,Alignment=2";
   ff(["-i", mp4, "-vf", `subtitles='${srtFile.replace(/'/g, "\\'")}':force_style='${style}'`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30", "-pix_fmt", "yuv420p", "-c:a", "copy",
     "-movflags", "+faststart", subtitled]);

@@ -130,6 +130,37 @@ Public `/api` and `/api/*` requests are routed directly to FastAPI; every other 
 
 > **Data note:** When a Groq or Gemini key is configured, extracted document text and rendered images/scanned PDF pages are sent to the configured provider for extraction; assistant questions and the minimum retrieved record context are also sent to the provider. Without a key, processing stays local. Review the provider's data-handling terms before using it with real patient data.
 
+## Demo data
+
+A complete, **fully synthetic** patient story for demos and screenshots (fictional people, clinics, labs and PMDC numbers; every generated document is stamped "Synthetic demo document").
+
+```bash
+cd backend && source .venv/bin/activate
+python -m scripts.seed_demo --reset        # deletes and re-creates the demo accounts only
+python -m scripts.seed_demo --reset-only   # just remove them
+```
+
+| Account (dev login) | Role |
+|---|---|
+| `ayesha.demo@medifact.example` | Patient Ayesha Khan, 47 (with family profile: father Bilal Ahmed, 74) |
+| `dr.imran.demo@medifact.example` | Verified doctor Dr. Imran Siddiqui, `PMDC-00000-X` |
+| `dr.sana.demo@medifact.example` | Doctor awaiting verification, Dr. Sana Rehman |
+| `new.patient.demo@medifact.example` | New patient (onboarding) |
+
+Sign in at `/login` with developer login (`ALLOW_DEV_LOGIN=true` in `backend/.env`). The script goes through the real API, so OCR, extraction, encryption and audit logging all run; it prints a summary and writes `demo_video/out/seed_state.json`. It needs no AI key (local deterministic mode).
+
+## Demo video
+
+A narrated walkthrough (8–10 min) and a highlights cut (~3 min) are generated automatically. Videos are **not committed**; build them locally:
+
+```bash
+cd demo_video
+npm install && npx playwright install chromium
+npm run demo:video     # seed → start servers → record → male AI voice → render → QA
+```
+
+Outputs in `demo_video/out/`: `medifact_full_walkthrough.mp4`, `medifact_highlights.mp4`, `_subtitled` versions with burned-in captions, `.srt` files, `narration_script.md`, `contact_sheet.png` and `qa_report.md`. Scenes and narration live in `demo_video/scenes.yaml`; individual steps: `npm run demo:record | demo:tts | demo:render | demo:qa`. The voice is Kokoro (`am_michael`, local, free); set `TTS_ENGINE=edge` or `TTS_ENGINE=elevenlabs` (with `ELEVENLABS_API_KEY`) to switch. ffmpeg is bundled through `ffmpeg-static`. UI checks: `npx playwright test` (axe accessibility, mobile layout, route coverage).
+
 ## Tests & checks
 
 ```powershell
