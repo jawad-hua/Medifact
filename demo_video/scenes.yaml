@@ -1,0 +1,486 @@
+# MediFact AI demo video — scene plan (read by scripts/record.ts, tts.ts, render.ts, qa.ts).
+# Schema: see .claude/skills/demo-video-pipeline/SKILL.md. Narration rules: .claude/skills/voiceover-narration/SKILL.md
+# Templates: {state.*} comes from out/seed_state.json (written by the seed script), {var.*} from `capture` steps.
+scenes:
+  # ------------------------------------------------------------------ A. Opening
+  - id: A1
+    title: Title card
+    card: title
+    highlight: true
+    min_seconds: 5
+    narration: "MediFact AI. Your health records, verified by you, and shared only with your consent."
+
+  # ------------------------------------------------------------------ B. Public
+  - id: B1
+    title: Landing page
+    route: /
+    role: public
+    min_seconds: 14
+    expect_text: ["MediFact"]
+    narration: "This is the public landing page. MediFact organizes prescriptions, lab reports and medicines for a patient and their family, and lets verified doctors work with that record, but only with the patient's consent."
+    actions:
+      - goto: /
+      - pause: 1200
+      - scroll: 700
+      - pause: 900
+      - scroll: 900
+      - pause: 900
+      - scroll: bottom
+      - pause: 900
+      - scroll: top
+
+  - id: B2
+    title: Login
+    route: /login
+    role: public
+    highlight: true
+    min_seconds: 10
+    expect_text: ["Patient", "Doctor"]
+    narration: "Patients and doctors sign in from the same page. In this local demo we use developer sign-in with fictional accounts, so no real data is involved."
+    actions:
+      - goto: /login
+      - pause: 800
+      - click: { role: button, name: "^Doctor$" }
+      - pause: 700
+      - click: { role: button, name: "^Patient$" }
+      - type: { label: "Email", value: "ayesha.demo@medifact.example" }
+      - pause: 800
+
+  # ------------------------------------------------------------------ C. Patient journey (Ayesha)
+  - id: C1
+    title: Patient dashboard
+    route: /patient/overview
+    also_routes: [/patient]
+    role: patient
+    highlight: true
+    min_seconds: 16
+    expect_text: ["Welcome back, Ayesha"]
+    narration: "Ayesha Khan's dashboard brings everything together: her records, one document still waiting for her review, today's medicine doses, and the doctors she has given access to. Everything shown here comes from records she uploaded or verified herself."
+    actions:
+      - goto: /patient/overview
+      - pause: 1200
+      - highlight: { text: "Awaiting verification" }
+      - highlight: { text: "Today's medication schedule" }
+      - scroll: { to: { text: "Recent lab reports" } }
+      - pause: 900
+      - scroll: { to: { text: "Wellness this week" } }
+      - pause: 900
+      - scroll: top
+
+  - id: C2
+    title: Upload and verify a prescription
+    route: /patient/records/upload
+    role: patient
+    highlight: true
+    min_seconds: 24
+    expect_text: ["Verified"]
+    narration: "Now Ayesha uploads a photo of a new prescription. MediFact reads the text and proposes the doctor, date and medicines, but nothing is saved as medical information until she checks it. She corrects one field, confirms that it matches the original, and verifies the record."
+    actions:
+      - goto: /patient/records/upload
+      - pause: 800
+      - upload: { file: assets/docs/live_upload_prescription.png }
+      - highlight: { text: "live_upload_prescription.png", ms: 1000 }
+      - click: { role: button, name: "Upload document" }
+      - waitText: { text: "Review & verify extracted data", timeout: 90000 }
+      - pause: 1000
+      - highlight: { text: "Awaiting your verification" }
+      - scroll: { to: { text: "Medicines" } }
+      - highlight: { selector: "text=Medicine #1 >> xpath=../..", ms: 1400 }
+      - type: { label: "Notes / advice", value: "Repeat vitamin D test after 8 weeks." }
+      - scroll: { to: { text: "I have compared the information above" } }
+      - click: { text: "I have compared the information above" }
+      - highlight: { role: button, name: "Confirm & verify record", ms: 1200 }
+      - click: { role: button, name: "Confirm & verify record" }
+      - waitText: "Record verified"
+      - scroll: top
+      - pause: 1000
+
+  - id: C3
+    title: Records search and record detail
+    route: /patient/records
+    also_routes: ["/patient/records/{state.record_ids.lab4}"]
+    role: patient
+    min_seconds: 16
+    expect_text: ["Margalla"]
+    narration: "All documents live in one searchable list. Ayesha filters for lab reports and opens the latest one, where the original file sits next to the values she verified."
+    actions:
+      - goto: /patient/records
+      - pause: 800
+      - select: { label: "Filter by category", option: "Lab" }
+      - pause: 1000
+      - click: { text: "Lab report — Margalla Diagnostic Laboratory (HbA1c, lipids, CBC)" }
+      - waitText: "Margalla"
+      - pause: 1200
+      - scroll: 600
+      - pause: 1000
+
+  - id: C4
+    title: Prescriptions
+    route: /patient/prescriptions
+    role: patient
+    min_seconds: 12
+    expect_text: ["Prescriptions"]
+    narration: "Prescriptions are listed by date, including the one signed electronically by her doctor. Opening one shows each medicine with its dose, timing and duration."
+    actions:
+      - goto: /patient/prescriptions
+      - pause: 1000
+      - click: { text: "Concor 10mg", nth: 0 }
+      - pause: 1600
+      - scroll: 500
+      - pause: 800
+
+  - id: C5
+    title: Medications, schedule, mark taken, adherence
+    route: /patient/medications
+    also_routes: [/patient/medications/schedule, /patient/medications/adherence]
+    role: patient
+    highlight: true
+    min_seconds: 22
+    expect_text: ["Adherence"]
+    narration: "Medicines are scheduled only from verified prescriptions, at times the patient confirms. On today's schedule Ayesha marks her morning dose as taken. The adherence history shows how consistently she has taken her medicines over the last three weeks."
+    actions:
+      - goto: /patient/medications
+      - pause: 1200
+      - goto: /patient/medications/schedule
+      - pause: 800
+      - highlight: { role: button, name: "^Taken$", ms: 1000 }
+      - click: { role: button, name: "^Taken$" }
+      - pause: 1200
+      - goto: /patient/medications/adherence
+      - pause: 1200
+      - scroll: 500
+      - pause: 1000
+
+  - id: C6
+    title: Labs and HbA1c trend
+    route: /patient/labs
+    also_routes: [/patient/labs/trends]
+    role: patient
+    highlight: true
+    min_seconds: 20
+    expect_text: ["HbA1c"]
+    narration: "Lab results come from the reports she verified. On the trends page, HbA1c falls from seven point eight to six point six percent over the year. For thyroid tests, each result is judged against the range printed by its own laboratory, which is why the same value can be high at one lab and normal at another."
+    actions:
+      - goto: /patient/labs
+      - pause: 1200
+      - goto: /patient/labs/trends
+      - select: { selector: "select >> nth=-1", option: "HbA1c" }
+      - pause: 1500
+      - highlight: { selector: "svg[role=img]", ms: 1800 }
+      - select: { selector: "select >> nth=-1", option: "TSH" }
+      - pause: 1500
+      - scroll: { to: { text: "0.40 - 4.00" } }
+      - highlight: { text: "0.40 - 4.00", ms: 1400 }
+
+  - id: C7
+    title: Timeline, calendar, insights
+    route: /patient/timeline
+    also_routes: [/patient/calendar, /patient/insights]
+    role: patient
+    min_seconds: 18
+    expect_text: ["Insights"]
+    narration: "The health timeline puts every visit, prescription and lab report in order. Medicine schedules can be exported to any calendar app, and the insights page points out flagged results and gaps in her records."
+    actions:
+      - goto: /patient/timeline
+      - pause: 1200
+      - scroll: 700
+      - pause: 800
+      - goto: /patient/calendar
+      - pause: 1500
+      - goto: /patient/insights
+      - pause: 1200
+      - scroll: 500
+      - pause: 800
+
+  - id: C8
+    title: AI assistant with citations
+    route: /patient/assistant
+    role: patient
+    highlight: true
+    min_seconds: 24
+    expect_text: ["HbA1c"]
+    narration: "The health assistant answers questions from Ayesha's own records. She asks which medicines she is taking, and then about her HbA1c results. Every answer lists its sources, and the assistant explains records; it does not diagnose or change doses."
+    actions:
+      - goto: /patient/assistant
+      - pause: 800
+      - type: { selector: "textarea", value: "Which medicines am I currently taking?" }
+      - press: Enter
+      - waitText: { text: "Active medications", timeout: 60000 }
+      - pause: 1200
+      - type: { selector: "textarea", value: "What were my HbA1c results?" }
+      - press: Enter
+      - waitText: { text: "6.6", timeout: 60000 }
+      - pause: 800
+      - highlight: { text: "Sources", nth: -1, ms: 1800 }
+
+  - id: C9
+    title: AI agent activity
+    route: /patient/agents
+    role: patient
+    min_seconds: 10
+    expect_text: ["Execution trace"]
+    narration: "For transparency, every assistant and extraction step is logged here with its duration and mode, without storing any medical text."
+    actions:
+      - goto: /patient/agents
+      - pause: 1200
+      - scroll: { to: { text: "Execution trace" } }
+      - pause: 1500
+
+  - id: C10
+    title: Wellness activities
+    route: /patient/activities
+    role: patient
+    min_seconds: 16
+    expect_text: ["Activit"]
+    narration: "Wellness data such as walking, sleep, blood pressure and heart rate is kept separate from medical records. Ayesha logs today's walk, and the chart updates."
+    actions:
+      - goto: /patient/activities
+      - pause: 1200
+      - click: { role: button, name: "Log activity" }
+      - select: { label: "Activity type", option: "Walking" }
+      - type: { placeholder: "e.g. 30", value: "35" }
+      - click: { role: button, name: "Save entry" }
+      - waitGone: "Save entry"
+      - pause: 1200
+      - scroll: 600
+      - pause: 1000
+
+  - id: C11
+    title: Family profiles
+    route: /patient/family
+    role: patient
+    highlight: true
+    min_seconds: 16
+    expect_text: ["Bilal"]
+    narration: "Ayesha also manages records for her father, Bilal. Switching the profile changes every view to his own records and medicines, and the active profile is always shown, so data is never mixed up."
+    actions:
+      - goto: /patient/family
+      - pause: 1200
+      - highlight: { text: "Bilal Ahmed", ms: 1200 }
+      - goto: /patient/records
+      - select: { selector: "label:has-text('Viewing') select", option: "Bilal" }
+      - pause: 1500
+      - highlight: { selector: "label:has-text('Viewing')", ms: 1200 }
+      - select: { selector: "label:has-text('Viewing') select", option: "My own" }
+      - pause: 1000
+
+  - id: C12
+    title: Doctor access and QR sharing
+    route: /patient/doctor-access
+    role: patient
+    highlight: true
+    min_seconds: 22
+    expect_text: ["QR"]
+    narration: "Here Ayesha controls who can see her records. One grant is active, one has expired and one was revoked, and every view by a doctor appears in the access log. She can also pick two records and create a short-lived QR code that contains only a random token, never medical data."
+    actions:
+      - goto: /patient/doctor-access
+      - pause: 1200
+      - highlight: { text: "Active", ms: 1000 }
+      - click: { role: button, name: "^Access log$" }
+      - pause: 1400
+      - click: { role: button, name: "^QR sharing$" }
+      - pause: 800
+      - click: { text: "Lab report — Margalla Diagnostic Laboratory (HbA1c, lipids, CBC)", within: "form" }
+      - click: { text: "Prescription — Concor increased to 10 mg", within: "form" }
+      - click: { role: button, name: "Generate QR code" }
+      - highlight: { selector: "img[alt='QR code for doctor access']", ms: 2200 }
+
+  - id: C13
+    title: Summary PDF and data export
+    route: /patient/summary
+    also_routes: [/patient/export]
+    role: patient
+    highlight: true
+    min_seconds: 18
+    expect_text: ["Export"]
+    narration: "Before a visit, Ayesha chooses the sections and the language, English, Urdu or both, and downloads a summary PDF with a clear safety note. She can also export all of her data, including the original files, at any time."
+    actions:
+      - goto: /patient/summary
+      - pause: 1000
+      - select: { label: "Summary language", option: "Bilingual" }
+      - highlight: { role: link, name: "Download summary PDF", ms: 1200 }
+      - click: { role: link, name: "Download summary PDF" }
+      - pause: 1800
+      - goto: /patient/export
+      - pause: 1500
+
+  - id: C14
+    title: Notifications, search, preferences, settings
+    route: /patient/notifications
+    also_routes: [/patient/search, /patient/preferences, /patient/settings]
+    role: patient
+    min_seconds: 20
+    expect_text: ["Profile"]
+    narration: "Notifications keep her up to date. Search finds anything in her records, like HbA1c, in seconds. Language preferences switch between English and Urdu, and the settings page holds her profile and security options."
+    actions:
+      - goto: /patient/notifications
+      - pause: 1200
+      - goto: /patient/search
+      - type: { label: "Search your medical records", value: "HbA1c" }
+      - press: Enter
+      - pause: 1800
+      - goto: /patient/preferences
+      - pause: 1200
+      - goto: /patient/settings
+      - pause: 1200
+
+  - id: C15
+    title: Onboarding (new patient)
+    route: /patient/onboarding
+    role: onboarding
+    min_seconds: 9
+    expect_text: ["Full name"]
+    narration: "A new patient starts with a short onboarding form for basic details, allergies and existing conditions."
+    actions:
+      - goto: /patient/onboarding
+      - pause: 1500
+      - scroll: 500
+      - pause: 1000
+
+  # ------------------------------------------------------------------ D. Doctor journey
+  - id: D1
+    title: Pending doctor lock screen
+    route: /doctor/overview
+    role: doctor_pending
+    min_seconds: 9
+    expect_text: ["pending"]
+    narration: "Doctors must be verified first. Dr. Sana Rehman has applied, but until an administrator checks her credentials, patient records stay locked."
+    actions:
+      - goto: /doctor/overview
+      - pause: 1500
+      - goto: /doctor/patients
+      - pause: 1500
+
+  - id: D2
+    title: Doctor dashboard and patients
+    route: /doctor/overview
+    also_routes: [/doctor, /doctor/patients]
+    role: doctor
+    min_seconds: 14
+    expect_text: ["Ayesha Khan"]
+    narration: "Dr. Imran Siddiqui is verified. His dashboard shows follow-ups, appointments and recent work, and his patient list includes only people who have shared their records with him."
+    actions:
+      - goto: /doctor/overview
+      - pause: 1400
+      - goto: /doctor/patients
+      - pause: 1200
+      - highlight: { text: "Full records", ms: 1200 }
+
+  - id: D3
+    title: Patient workspace (every tab)
+    route: "/doctor/patients/{state.patient_user_id}"
+    role: doctor
+    highlight: true
+    min_seconds: 24
+    expect_text: ["AI brief"]
+    narration: "In Ayesha's workspace the doctor sees her profile, allergies, medicines and labs, then her shared documents, past consultations and prescriptions. The AI brief summarizes her records with citations, to support the doctor's own review."
+    actions:
+      - goto: "/doctor/patients/{state.patient_user_id}"
+      - pause: 1200
+      - scroll: 600
+      - pause: 800
+      - scroll: top
+      - click: { role: tab, name: "Records" }
+      - pause: 1300
+      - click: { role: tab, name: "Consultations" }
+      - pause: 1300
+      - click: { role: tab, name: "Prescriptions" }
+      - pause: 1300
+      - click: { role: tab, name: "AI brief" }
+      - click: { role: button, name: "Generate" }
+      - pause: 2500
+
+  - id: D4
+    title: Consultation note and signed prescription
+    route: "/doctor/patients/{state.patient_user_id}"
+    role: doctor
+    highlight: true
+    min_seconds: 24
+    expect_text: ["Signed"]
+    narration: "After today's visit, Dr. Imran records a consultation note. He then drafts a prescription and signs it with his registered name. The signed prescription is added to Ayesha's records straight away."
+    actions:
+      - goto: "/doctor/patients/{state.patient_user_id}"
+      - click: { role: tab, name: "Consultations" }
+      - type: { label: "Chief complaint", value: "Follow-up review of sugar and blood pressure." }
+      - type: { label: "Assessment", value: "Readings stable on current medicines." }
+      - click: { role: button, name: "Save & finalize consultation" }
+      - pause: 1400
+      - click: { role: tab, name: "Prescriptions" }
+      - scroll: { to: { text: "New prescription (draft)" } }
+      - type: { label: "Medicine name", value: "Glucophage" }
+      - type: { label: "Strength", value: "500mg" }
+      - type: { label: "Frequency", value: "1+0+1" }
+      - type: { label: "Duration", value: "3 months" }
+      - click: { role: button, name: "Create draft & open" }
+      - waitUrl: "/doctor/prescriptions"
+      - scroll: { to: { text: "Electronic signature" } }
+      - type: { label: "Electronic signature", value: "Dr. Imran Siddiqui" }
+      - click: { text: "I have reviewed every medicine" }
+      - highlight: { role: button, name: "Sign & finalize prescription", ms: 1200 }
+      - click: { role: button, name: "Sign & finalize prescription" }
+      - waitText: "Electronically signed by"
+      - pause: 1500
+
+  - id: D5
+    title: Doctor lists and profile
+    route: /doctor/consultations
+    also_routes: [/doctor/prescriptions, /doctor/appointments, /doctor/invitations, /doctor/profile]
+    role: doctor
+    min_seconds: 20
+    expect_text: ["PMDC"]
+    narration: "The doctor's own lists show his consultations, prescriptions with their signature status, upcoming appointments and invitations sent to patients. His profile holds the credentials that were verified."
+    actions:
+      - goto: /doctor/consultations
+      - pause: 1200
+      - goto: /doctor/prescriptions
+      - pause: 1200
+      - goto: /doctor/appointments
+      - pause: 1200
+      - goto: /doctor/invitations
+      - pause: 1200
+      - goto: /doctor/profile
+      - pause: 1300
+
+  - id: D6
+    title: Redeem the QR code
+    route: /access/qr
+    role: doctor
+    highlight: true
+    min_seconds: 14
+    expect_text: ["Ayesha"]
+    narration: "When a patient shows a QR code in the clinic, the verified doctor redeems it. Access is short-lived, counted against the code's limit and written to the patient's audit log."
+    actions:
+      - goto: "/access/qr?token={state.qr_token}"
+      - pause: 1200
+      - highlight: { role: button, name: "Redeem", ms: 1000 }
+      - click: { role: button, name: "Redeem" }
+      - waitText: "Ayesha"
+      - pause: 1500
+
+  # ------------------------------------------------------------------ E. Admin
+  - id: E1
+    title: Admin approves Dr. Sana
+    route: /admin
+    role: admin
+    highlight: false
+    min_seconds: 16
+    expect_text: ["Sana"]
+    narration: "Finally, the administrator reviews pending doctors. After checking Dr. Sana Rehman's credentials, the admin approves her, and her clinical features unlock."
+    actions:
+      - goto: /admin
+      - type: { label: "Admin API key", value: "{var.admin_key}" }
+      - press: Enter
+      - waitText: "Sana"
+      - pause: 1000
+      - click: { role: button, name: "^Approve$" }
+      - type: { label: "Review notes", value: "PMDC details checked (synthetic demo)." }
+      - click: { role: button, name: "Approve & verify" }
+      - pause: 1800
+
+  # ------------------------------------------------------------------ F. Closing
+  - id: F1
+    title: Closing card
+    card: closing
+    highlight: true
+    min_seconds: 7
+    narration: "MediFact AI. Organized, patient-verified records, shared only with consent. Built with FastAPI, Next.js, Groq or Gemini, and Tesseract."
