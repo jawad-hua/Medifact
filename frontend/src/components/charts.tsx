@@ -42,8 +42,10 @@ export function LineChart({
     return "#0F766E";
   };
   return (
-    <div className="w-full overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[420px]" role="img" aria-label="Trend chart">
+    <div className="w-full overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable chart">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[420px]" role="img"
+        aria-label={`Trend chart: ${numeric.length} value${numeric.length === 1 ? "" : "s"}${unit ? ` in ${unit}` : ""}, from ${numeric[0].value} (${numeric[0].label}) to ${numeric[numeric.length - 1].value} (${numeric[numeric.length - 1].label}).`}
+      >
         {gridLines.map((g) => {
           const y = pad.top + innerH - innerH * g;
           const v = min + (max - min) * g;
@@ -65,7 +67,13 @@ export function LineChart({
               {p.value}
             </text>
             {(numeric.length <= 6 || i === 0 || i === numeric.length - 1) && (
-              <text x={xFor(i)} y={H - 14} textAnchor="middle" fontSize="10" fill="#64748b">
+              <text
+                x={xFor(i)}
+                y={H - 14}
+                textAnchor={numeric.length > 1 && i === 0 ? "start" : numeric.length > 1 && i === numeric.length - 1 ? "end" : "middle"}
+                fontSize="10"
+                fill="#64748b"
+              >
                 {p.label}
               </text>
             )}
@@ -103,8 +111,10 @@ export function BarChart({
   const gridLines = [0, 0.25, 0.5, 0.75, 1];
   const labelEvery = bars.length > 16 ? Math.ceil(bars.length / 8) : bars.length > 10 ? 2 : 1;
   return (
-    <div className="w-full overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[420px]" role="img" aria-label="Bar chart">
+    <div className="w-full overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable chart">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[420px]" role="img"
+        aria-label={`Bar chart: ${bars.filter((b) => b.value !== null).map((b) => `${b.label} ${b.value}${unit ? ` ${unit}` : ""}`).slice(0, 12).join(", ")}.`}
+      >
         {gridLines.map((g) => {
           const y = pad.top + innerH - innerH * g;
           return (

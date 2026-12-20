@@ -111,7 +111,7 @@ export default function ConsultationCard({
         <p className="mt-2 text-[11px] text-amber-700">Draft — not yet visible on the patient&apos;s timeline until finalized.</p>
       )}
 
-      <dl className="mt-3 grid gap-x-6 gap-y-2 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
+      <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
         {rows
           .filter((r) => r.value)
           .map((r) => (
@@ -130,7 +130,7 @@ export default function ConsultationCard({
             {consult.notes.map((n) => (
               <li key={n.id} className="rounded-lg bg-slate-50 px-3 py-2 text-xs">
                 <p className="whitespace-pre-wrap text-slate-800">{n.content}</p>
-                <p className="mt-1 text-[10px] text-slate-400">
+                <p className="mt-1 text-[10px] text-slate-500">
                   {n.section} · {fmtDateTime(n.created_at)}
                 </p>
               </li>

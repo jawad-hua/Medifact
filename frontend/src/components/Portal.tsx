@@ -202,12 +202,13 @@ function NotificationBell({ role }: { role: "patient" | "doctor" }) {
           setOpen((o) => !o);
           if (!open) load();
         }}
-        className="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-navy-900"
-        aria-label="Notifications"
+        className="relative inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-navy-900"
+        aria-label={unread > 0 ? `Notifications, ${unread > 9 ? "9+" : unread} unread` : "Notifications"}
+        aria-expanded={open}
       >
-        <Bell className="h-[18px] w-[18px]" />
+        <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white">
+          <span aria-hidden="true" className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -244,7 +245,7 @@ function NotificationBell({ role }: { role: "patient" | "doctor" }) {
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-navy-900">{n.title}</p>
                         {n.body && <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">{n.body}</p>}
-                        <p className="mt-1 text-[10px] text-slate-400">{fmtDateTime(n.created_at)}</p>
+                        <p className="mt-1 text-[10px] text-slate-500">{fmtDateTime(n.created_at)}</p>
                       </div>
                     </div>
                   </button>
@@ -399,7 +400,7 @@ export default function PortalLayout({ role, children }: { role: "patient" | "do
               <img src="/logo.png" alt="MediFact AI logo" className="h-9 w-9 rounded-lg object-contain" />
               <span className="text-sm font-semibold">MediFact AI</span>
             </div>
-            <button onClick={logout} className="text-xs font-medium text-slate-500 hover:text-navy-900">
+            <button onClick={logout} className="tap-target text-xs font-medium text-slate-600 hover:text-navy-900">
               Sign out
             </button>
           </header>
@@ -446,7 +447,7 @@ export default function PortalLayout({ role, children }: { role: "patient" | "do
 
   const sidebar = (isCollapsedView: boolean) => (
     <div className="relative flex h-full flex-col bg-gradient-to-b from-navy-900 via-navy-900 to-navy-950 text-navy-100">
-      <div className={`flex items-center ${isCollapsedView ? "justify-center px-2" : "justify-between px-5"} py-5`}>
+      <div className={`flex items-center ${isCollapsedView ? "justify-center px-2" : "justify-between px-6"} py-6`}>
         <Link
           href={isPatient ? "/patient/overview" : "/doctor/overview"}
           className="flex items-center gap-2.5"
@@ -467,7 +468,7 @@ export default function PortalLayout({ role, children }: { role: "patient" | "do
           )}
         </Link>
         {!isCollapsedView && (
-          <button onClick={() => setSidebarOpen(false)} className="rounded p-1 text-navy-300 lg:hidden" aria-label="Close menu">
+          <button onClick={() => setSidebarOpen(false)} className="inline-flex h-11 w-11 items-center justify-center rounded text-navy-300 lg:hidden" aria-label="Close menu">
             <X className="h-4 w-4" />
           </button>
         )}
@@ -532,7 +533,7 @@ export default function PortalLayout({ role, children }: { role: "patient" | "do
                     aria-current={active ? "page" : undefined}
                     title={isCollapsedView ? item.label : undefined}
                     className={`group relative flex items-center rounded-lg text-[13px] font-medium transition-all duration-150 ${
-                      isCollapsedView ? "justify-center px-2 py-2.5" : "gap-2.5 px-3 py-2"
+                      isCollapsedView ? "justify-center px-2 py-2.5" : "min-h-[44px] gap-2.5 px-3 py-2 lg:min-h-0"
                     } ${
                       active
                         ? "bg-teal-600 text-white shadow-sm shadow-teal-900/40"
@@ -574,7 +575,7 @@ export default function PortalLayout({ role, children }: { role: "patient" | "do
           ) : null}
           <button
             onClick={logout}
-            className="shrink-0 rounded-md p-1.5 text-navy-300 transition hover:bg-white/10 hover:text-white"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-navy-300 transition hover:bg-white/10 hover:text-white lg:h-8 lg:w-8"
             title="Sign out"
             aria-label="Sign out"
           >
@@ -617,7 +618,7 @@ export default function PortalLayout({ role, children }: { role: "patient" | "do
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="shrink-0 rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 lg:hidden"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 lg:hidden"
               aria-label="Open menu"
               aria-controls={sidebarOpen ? "portal-mobile-sidebar" : "portal-sidebar"}
               aria-expanded={sidebarOpen}

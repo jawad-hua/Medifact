@@ -148,7 +148,7 @@ function ManualMedicationModal({
     <Modal open onClose={onClose} title="Add medication manually" wide>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Medicine name" required className="sm:col-span-2">
             <Input value={form.medicine_name} onChange={(e) => set("medicine_name", e.target.value)} placeholder="e.g. Panadol" />
           </Field>
@@ -181,7 +181,7 @@ function ManualMedicationModal({
           <p className="mb-1.5 text-xs font-medium text-slate-600">
             Reminder slots <span className="text-rose-500">*</span>
           </p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {MED_SLOTS.map((slot) => (
               <div key={slot} className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 ${slots[slot] ? "border-teal-300 bg-teal-50/50" : "border-slate-200"}`}>
                 <Checkbox checked={!!slots[slot]} onChange={(v) => setSlots((s) => ({ ...s, [slot]: v }))} label={<span className="text-xs font-medium capitalize">{slot}</span>} />
@@ -383,7 +383,7 @@ export default function MedicationsWorkspace({ initialTab = "all", title = "My m
             )}
           </div>
 
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Taken" value={todayCounts.taken || 0} tone="green" icon={<CheckCircle2 className="h-5 w-5" />} />
             <StatCard label="Pending" value={todayCounts.pending || 0} tone="teal" icon={<Pill className="h-5 w-5" />} />
             <StatCard label="Skipped" value={todayCounts.skipped || 0} tone="amber" icon={<CirclePause className="h-5 w-5" />} />
@@ -405,7 +405,7 @@ export default function MedicationsWorkspace({ initialTab = "all", title = "My m
                   <li key={`${d.schedule_id}-${d.dose_date}`} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="w-14 shrink-0 text-center">
                       <p className="text-sm font-semibold text-navy-900">{d.time ? d.time.slice(0, 5) : "â€”"}</p>
-                      <p className="text-[10px] uppercase tracking-wide text-slate-400">{d.slot}</p>
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">{d.slot}</p>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-navy-900">
@@ -415,7 +415,7 @@ export default function MedicationsWorkspace({ initialTab = "all", title = "My m
                         {[d.dose, d.frequency, d.route].filter(Boolean).join(" Â· ") || "Dose details not recorded"}
                         {d.special_instructions ? ` Â· ${d.special_instructions}` : ""}
                       </p>
-                      <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-400">
+                      <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-500">
                         {d.source === "prescription_verified" ? "From verified prescription" : "Manual entry"}
                       </p>
                     </div>
@@ -501,7 +501,7 @@ export default function MedicationsWorkspace({ initialTab = "all", title = "My m
                           ))
                         )}
                       </div>
-                      <p className="mt-2 text-[11px] text-slate-400">
+                      <p className="mt-2 text-[11px] text-slate-500">
                         {m.start_date ? `From ${fmtDate(m.start_date)}` : "No start date"}
                         {m.end_date ? ` to ${fmtDate(m.end_date)}` : ""}
                       </p>
@@ -547,7 +547,7 @@ export default function MedicationsWorkspace({ initialTab = "all", title = "My m
                   </div>
                 </Card>
               ))}
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600">
                 Prescription-derived medications cannot be deleted; pause, complete or archive them instead so the verified instruction is preserved.
               </p>
             </div>
@@ -563,7 +563,7 @@ export default function MedicationsWorkspace({ initialTab = "all", title = "My m
             <EmptyState title="No adherence data" />
           ) : (
             <>
-              <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <StatCard
                   label="Adherence"
                   value={adh.summary.adherence_percent != null ? `${adh.summary.adherence_percent}%` : "â€”"}
@@ -580,11 +580,11 @@ export default function MedicationsWorkspace({ initialTab = "all", title = "My m
               </Alert>
               <Card title="Recorded doses" padded={false}>
                 {adh.items.length === 0 ? (
-                  <div className="p-5">
+                  <div className="p-6">
                     <EmptyState title="No dose history yet" message="Doses you mark as taken, skipped or missed will appear here." />
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40" tabIndex={0} role="region" aria-label="Scrollable table">
                     <table className="data-table">
                       <thead>
                         <tr>

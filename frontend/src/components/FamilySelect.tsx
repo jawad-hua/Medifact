@@ -22,7 +22,7 @@ export default function FamilySelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-navy-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
+        className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-navy-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 sm:min-h-0"
       >
         <option value="">My own records</option>
         {members.map((m) => (
