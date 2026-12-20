@@ -49,3 +49,9 @@ Thumbs.db
 desktop.ini
 .idea/
 .vscode/
+
+# Demo video outputs (rendered videos, frames, audio, recordings)
+demo_video/out/
+demo_video/node_modules/
+demo_video/test-results/
+demo_video/playwright-report/

@@ -1,0 +1,30 @@
+{
+  "name": "medifact-demo-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Dev-only tooling: HCI screenshots, a11y/layout tests and the automated narrated demo video for MediFact AI.",
+  "type": "module",
+  "scripts": {
+    "demo:video": "tsx scripts/run-all.ts",
+    "demo:seed": "tsx scripts/run-all.ts --step seed",
+    "demo:record": "tsx scripts/record.ts",
+    "demo:tts": "tsx scripts/tts.ts",
+    "demo:voices": "tsx scripts/tts.ts --list-voices",
+    "demo:render": "tsx scripts/render.ts",
+    "demo:qa": "tsx scripts/qa.ts",
+    "demo:coverage": "tsx scripts/routes.ts --check",
+    "demo:screens": "tsx scripts/screenshot-all.ts",
+    "demo:docs": "python3 scripts/make_docs.py",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "yaml": "^2.9.1"
+  }
+}
