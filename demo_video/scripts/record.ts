@@ -37,6 +37,7 @@ export interface SceneResult {
   start: number; // seconds into the raw video where the scene starts
   end: number;
   marks: { t: number; label: string }[];
+  idle: { a: number; b: number }[];
   url?: string;
   dom_text?: string;
   missing_expect?: string[];
@@ -56,7 +57,7 @@ async function recordScene(browser: Browser, scene: Scene, state: ReturnType<typ
   if (!scene.card) await login(ctx, role);
   const page = await ctx.newPage();
   const created = Date.now();
-  const res: SceneResult = { id: scene.id, ok: false, attempts: 0, start: 0, end: 0, marks: [], recorded_at: new Date().toISOString() };
+  const res: SceneResult = { id: scene.id, ok: false, attempts: 0, start: 0, end: 0, marks: [], idle: [], recorded_at: new Date().toISOString() };
   try {
     let steps: Step[] = (scene.actions || []) as Step[];
     if (scene.card) {
@@ -73,7 +74,7 @@ async function recordScene(browser: Browser, scene: Scene, state: ReturnType<typ
     }
     const t0 = Date.now();
     res.start = (t0 - created) / 1000;
-    const play: PlayCtx = { page, state, vars, log: (m) => console.log(`    ${m}`), marks: res.marks, t0 };
+    const play: PlayCtx = { page, state, vars, log: (m) => console.log(`    ${m}`), marks: res.marks, idle: res.idle, t0 };
     for (const step of steps) {
       try {
         await runStep(step, play);

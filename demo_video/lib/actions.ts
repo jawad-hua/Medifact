@@ -48,7 +48,18 @@ export interface PlayCtx {
   log: (msg: string) => void;
   /** time marks (ms since scene start) of noteworthy actions, for subtitles/QA */
   marks: { t: number; label: string }[];
+  /** spans (ms since scene start) spent waiting on the app (loading/processing); the renderer may fast-forward them */
+  idle?: { a: number; b: number }[];
   t0: number;
+}
+
+/** Run a wait and remember it as an idle span if it took longer than 1.5 s. */
+async function idle<T>(ctx: PlayCtx, fn: () => Promise<T>): Promise<T> {
+  const a = Date.now() - ctx.t0;
+  const r = await fn();
+  const b = Date.now() - ctx.t0;
+  if (b - a > 1500 && ctx.idle) ctx.idle.push({ a: a + 400, b: b - 300 });
+  return r;
 }
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -128,8 +139,10 @@ export async function runStep(step: Step, ctx: PlayCtx): Promise<void> {
   const mark = (label: string) => ctx.marks.push({ t: Date.now() - ctx.t0, label });
   switch (kind) {
     case "goto": {
-      await page.goto(BASE + tpl(arg, ctx), { waitUntil: "domcontentloaded" });
-      await settle(page);
+      await idle(ctx, async () => {
+        await page.goto(BASE + tpl(arg, ctx), { waitUntil: "domcontentloaded" });
+        await settle(page);
+      });
       mark(`goto ${arg}`);
       return;
     }
@@ -141,7 +154,7 @@ export async function runStep(step: Step, ctx: PlayCtx): Promise<void> {
       // Playwright clicks the element centre, where the visible cursor already is (no jump)
       await loc.click({ timeout: 20_000 });
       await page.waitForTimeout(rand(150, 300));
-      await settle(page, 30_000);
+      await idle(ctx, () => settle(page, 30_000));
       mark(`click ${JSON.stringify(arg)}`);
       return;
     }
@@ -195,21 +208,25 @@ export async function runStep(step: Step, ctx: PlayCtx): Promise<void> {
     }
     case "press":
       await page.keyboard.press(arg);
-      await settle(page);
+      await idle(ctx, () => settle(page));
       return;
     case "waitText": {
       const text = typeof arg === "string" ? arg : arg.text;
       const timeout = typeof arg === "string" ? 45_000 : arg.timeout ?? 45_000;
-      await page.getByText(tpl(text, ctx), { exact: false }).first().waitFor({ state: "visible", timeout });
-      await settle(page);
+      await idle(ctx, async () => {
+        await page.getByText(tpl(text, ctx), { exact: false }).first().waitFor({ state: "visible", timeout });
+        await settle(page);
+      });
       return;
     }
     case "waitGone":
-      await page.getByText(arg).first().waitFor({ state: "hidden", timeout: 60_000 });
+      await idle(ctx, () => page.getByText(arg).first().waitFor({ state: "hidden", timeout: 60_000 }));
       return;
     case "waitUrl":
-      await page.waitForURL(new RegExp(arg), { timeout: 60_000 });
-      await settle(page);
+      await idle(ctx, async () => {
+        await page.waitForURL(new RegExp(arg), { timeout: 60_000 });
+        await settle(page);
+      });
       return;
     case "scroll": {
       if (typeof arg === "object") {

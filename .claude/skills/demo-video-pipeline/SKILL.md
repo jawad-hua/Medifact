@@ -40,7 +40,8 @@ demo_video/
   highlight: true              # included in the highlights cut
   min_seconds: 12
   expect_text: ["Verify"]      # key text that must be in the DOM at the end (QA)
-  narration: "…"               # EN, 2–3 short sentences
+  narration: "…"               # EN, 2–3 short sentences (full cut)
+  highlight_narration: "…"     # optional shorter line for the highlights cut
   actions:                     # Playwright steps, interpreted by lib/actions.ts
     - goto: /patient/records/upload
     - upload: { selector: 'input[type=file]', file: assets/docs/live_upload_prescription.png }
@@ -65,7 +66,8 @@ demo_video/
 - Binary from `ffmpeg-static` (no sudo needed); system `ffmpeg` is used if present.
 - Encode: `-c:v libx264 -preset veryfast -crf 20 -r 30 -pix_fmt yuv420p -c:a aac -b:a 160k`.
 - Frame grabs: put `-ss` **before** `-i` for fast seeking: `ffmpeg -ss 12.5 -i in.mp4 -frames:v 1 out.png`.
-- Freeze last frame to extend: `tpad=stop_mode=clone:stop_duration=N`. Speed up idle: `setpts=PTS/1.5` (≤ 2×).
+- Freeze last frame to extend: `tpad=stop_mode=clone:stop_duration=N`. Speed up footage: `setpts=PTS/1.5` (≤ 2×).
+- Idle spans (the recorder logs waits > 1.5 s on loading/OCR/AI in `out/scenes/<id>.json` → `idle`) are fast-forwarded to ~2.5 s at up to 4× before the overall ≤ 2× fit, so long processing never dominates a scene.
 - Loudness: `loudnorm=I=-16:TP=-1.5:LRA=11`. Fades 0.3 s between scenes (`afade`).
 - Subtitles burned with `subtitles=file.srt:force_style=...`.
 

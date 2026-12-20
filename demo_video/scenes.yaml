@@ -6,9 +6,8 @@ scenes:
   - id: A1
     title: Title card
     card: title
-    highlight: true
-    min_seconds: 5
-    narration: "MediFact AI. Your health records, verified by you, and shared only with your consent."
+    min_seconds: 11
+    narration: "MediFact AI. Your health records, verified by you, and shared only with your consent. In the next few minutes we follow one patient, her doctor and an administrator. Every name, clinic and document you will see is synthetic demo data."
 
   # ------------------------------------------------------------------ B. Public
   - id: B1
@@ -17,7 +16,7 @@ scenes:
     role: public
     min_seconds: 14
     expect_text: ["MediFact"]
-    narration: "This is the public landing page. MediFact organizes prescriptions, lab reports and medicines for a patient and their family, and lets verified doctors work with that record, but only with the patient's consent."
+    narration: "This is the public landing page. MediFact organizes prescriptions, lab reports and medicines for a patient and their family, and lets verified doctors work with that record, but only with the patient's consent. The page explains the features, the privacy model and the safety limits of the AI before anyone signs up."
     actions:
       - goto: /
       - pause: 1200
@@ -28,6 +27,12 @@ scenes:
       - scroll: bottom
       - pause: 900
       - scroll: top
+      - scroll: 500
+      - pause: 1500
+      - scroll: 600
+      - pause: 1500
+      - scroll: top
+      - pause: 800
 
   - id: B2
     title: Login
@@ -37,6 +42,7 @@ scenes:
     min_seconds: 10
     expect_text: ["Patient", "Doctor"]
     narration: "Patients and doctors sign in from the same page. In this local demo we use developer sign-in with fictional accounts, so no real data is involved."
+    highlight_narration: "Patients and doctors sign in from one page. This demo uses fictional accounts only, so no real data is involved."
     actions:
       - goto: /login
       - pause: 800
@@ -55,7 +61,8 @@ scenes:
     highlight: true
     min_seconds: 16
     expect_text: ["Welcome back, Ayesha"]
-    narration: "Ayesha Khan's dashboard brings everything together: her records, one document still waiting for her review, today's medicine doses, and the doctors she has given access to. Everything shown here comes from records she uploaded or verified herself."
+    narration: "Ayesha Khan's dashboard brings everything together: her records, one document still waiting for her review, today's medicine doses, and her upcoming appointment. Everything shown here comes from records she uploaded or verified herself. Lower down she sees her recent lab reports and a weekly summary of wellness activity, such as walking and blood pressure."
+    highlight_narration: "Ayesha's dashboard brings everything together: her records, one document still awaiting her review, today's medicine doses, recent lab reports and her next appointment."
     actions:
       - goto: /patient/overview
       - pause: 1200
@@ -66,6 +73,8 @@ scenes:
       - scroll: { to: { text: "Wellness this week" } }
       - pause: 900
       - scroll: top
+      - highlight: { text: "Upcoming appointments", ms: 1400 }
+      - pause: 1500
 
   - id: C2
     title: Upload and verify a prescription
@@ -74,7 +83,8 @@ scenes:
     highlight: true
     min_seconds: 24
     expect_text: ["Verified"]
-    narration: "Now Ayesha uploads a photo of a new prescription. MediFact reads the text and proposes the doctor, date and medicines, but nothing is saved as medical information until she checks it. She corrects one field, confirms that it matches the original, and verifies the record."
+    narration: "Now Ayesha uploads a photo of a new prescription. MediFact reads the text and proposes the doctor, date and medicines, but nothing is saved as medical information until she checks it. She corrects one field, confirms that it matches the original, and verifies the record. A clear status shows which records are verified and which still need her review."
+    highlight_narration: "She uploads a photo of a new prescription. MediFact reads it and proposes the doctor, the date and the medicines. Nothing counts as medical information until Ayesha compares it with the original, corrects anything that is wrong, and verifies the record herself."
     actions:
       - goto: /patient/records/upload
       - pause: 800
@@ -102,7 +112,7 @@ scenes:
     role: patient
     min_seconds: 16
     expect_text: ["Margalla"]
-    narration: "All documents live in one searchable list. Ayesha filters for lab reports and opens the latest one, where the original file sits next to the values she verified."
+    narration: "All documents live in one searchable list, with filters for type, status and date. Ayesha filters for lab reports and opens the latest one from Margalla Diagnostic Laboratory. The original file sits next to the values she verified, so anyone can check one against the other."
     actions:
       - goto: /patient/records
       - pause: 800
@@ -113,6 +123,10 @@ scenes:
       - pause: 1200
       - scroll: 600
       - pause: 1000
+      - scroll: 500
+      - pause: 1500
+      - scroll: top
+      - pause: 1000
 
   - id: C4
     title: Prescriptions
@@ -120,7 +134,7 @@ scenes:
     role: patient
     min_seconds: 12
     expect_text: ["Prescriptions"]
-    narration: "Prescriptions are listed by date, including the one signed electronically by her doctor. Opening one shows each medicine with its dose, timing and duration."
+    narration: "Prescriptions are listed by date, including the one signed electronically by her doctor. Opening one shows each medicine with its strength, dose, timing and duration, together with the doctor's notes and advice."
     actions:
       - goto: /patient/prescriptions
       - pause: 1000
@@ -128,6 +142,9 @@ scenes:
       - pause: 1600
       - scroll: 500
       - pause: 800
+      - scroll: 400
+      - pause: 1800
+      - scroll: top
 
   - id: C5
     title: Medications, schedule, mark taken, adherence
@@ -137,7 +154,8 @@ scenes:
     highlight: true
     min_seconds: 22
     expect_text: ["Adherence"]
-    narration: "Medicines are scheduled only from verified prescriptions, at times the patient confirms. On today's schedule Ayesha marks her morning dose as taken. The adherence history shows how consistently she has taken her medicines over the last three weeks."
+    narration: "Medicines are scheduled only from verified prescriptions, at times the patient confirms. On today's schedule Ayesha marks her morning dose as taken. Doses that are not marked within a few hours are counted as missed. The adherence history shows how consistently she has taken her medicines over the last three weeks, about eighty five percent."
+    highlight_narration: "Medicines are scheduled only from verified prescriptions, at times she confirms. Ayesha marks today's morning dose as taken, and her adherence history updates."
     actions:
       - goto: /patient/medications
       - pause: 1200
@@ -150,6 +168,10 @@ scenes:
       - pause: 1200
       - scroll: 500
       - pause: 1000
+      - scroll: 400
+      - pause: 2000
+      - scroll: top
+      - pause: 1200
 
   - id: C6
     title: Labs and HbA1c trend
@@ -160,6 +182,7 @@ scenes:
     min_seconds: 20
     expect_text: ["HbA1c"]
     narration: "Lab results come from the reports she verified. On the trends page, HbA1c falls from seven point eight to six point six percent over the year. For thyroid tests, each result is judged against the range printed by its own laboratory, which is why the same value can be high at one lab and normal at another."
+    highlight_narration: "Lab trends show her HbA1c falling from seven point eight to six point six percent over a year. Thyroid results are judged against each laboratory's own printed range."
     actions:
       - goto: /patient/labs
       - pause: 1200
@@ -179,7 +202,7 @@ scenes:
     role: patient
     min_seconds: 18
     expect_text: ["Insights"]
-    narration: "The health timeline puts every visit, prescription and lab report in order. Medicine schedules can be exported to any calendar app, and the insights page points out flagged results and gaps in her records."
+    narration: "The health timeline puts every visit, prescription and lab report in order, and can be searched. Medicine schedules can be exported to any calendar app as reminders. The insights page points out flagged results, overdue tests and gaps in her records, without making a diagnosis."
     actions:
       - goto: /patient/timeline
       - pause: 1200
@@ -191,6 +214,10 @@ scenes:
       - pause: 1200
       - scroll: 500
       - pause: 800
+      - scroll: top
+      - pause: 1500
+      - scroll: 500
+      - pause: 1500
 
   - id: C8
     title: AI assistant with citations
@@ -200,6 +227,7 @@ scenes:
     min_seconds: 24
     expect_text: ["HbA1c"]
     narration: "The health assistant answers questions from Ayesha's own records. She asks which medicines she is taking, and then about her HbA1c results. Every answer lists its sources, and the assistant explains records; it does not diagnose or change doses."
+    highlight_narration: "The assistant answers questions from Ayesha's own records only. Every answer lists its sources, and it never diagnoses or changes doses."
     actions:
       - goto: /patient/assistant
       - pause: 800
@@ -219,11 +247,15 @@ scenes:
     role: patient
     min_seconds: 10
     expect_text: ["Execution trace"]
-    narration: "For transparency, every assistant and extraction step is logged here with its duration and mode, without storing any medical text."
+    narration: "For transparency, every assistant and extraction step is logged here with its duration and mode, without storing any medical text. In this demo no paid AI service is configured, so everything runs in the local, deterministic mode."
     actions:
       - goto: /patient/agents
       - pause: 1200
       - scroll: { to: { text: "Execution trace" } }
+      - pause: 1500
+      - scroll: 400
+      - pause: 2500
+      - scroll: top
       - pause: 1500
 
   - id: C10
@@ -232,7 +264,7 @@ scenes:
     role: patient
     min_seconds: 16
     expect_text: ["Activit"]
-    narration: "Wellness data such as walking, sleep, blood pressure and heart rate is kept separate from medical records. Ayesha logs today's walk, and the chart updates."
+    narration: "Wellness data such as walking, sleep, blood pressure and heart rate is kept separate from medical records. Ayesha logs a thirty five minute walk for today, and the chart and weekly totals update straight away. Entries can be deleted at any time, and none of them is used as clinical evidence."
     actions:
       - goto: /patient/activities
       - pause: 1200
@@ -249,10 +281,9 @@ scenes:
     title: Family profiles
     route: /patient/family
     role: patient
-    highlight: true
     min_seconds: 16
     expect_text: ["Bilal"]
-    narration: "Ayesha also manages records for her father, Bilal. Switching the profile changes every view to his own records and medicines, and the active profile is always shown, so data is never mixed up."
+    narration: "Ayesha also manages records for her father, Bilal. Switching the profile changes every view to his own records and medicines, and the active profile is always shown, so data is never mixed up. Each family member can be shared with doctors separately."
     actions:
       - goto: /patient/family
       - pause: 1200
@@ -271,7 +302,8 @@ scenes:
     highlight: true
     min_seconds: 22
     expect_text: ["QR"]
-    narration: "Here Ayesha controls who can see her records. One grant is active, one has expired and one was revoked, and every view by a doctor appears in the access log. She can also pick two records and create a short-lived QR code that contains only a random token, never medical data."
+    narration: "Here Ayesha controls who can see her records. One grant is active, one has expired and one was revoked, and every view by a doctor appears in the access log. She can also pick two records and create a short-lived QR code that contains only a random token, never medical data. Codes can be revoked at any time from the same page."
+    highlight_narration: "Ayesha decides who can see her records. Grants can expire or be revoked, every doctor's view is logged, and she can create a short-lived QR code that carries only a random token, never medical data."
     actions:
       - goto: /patient/doctor-access
       - pause: 1200
@@ -294,6 +326,7 @@ scenes:
     min_seconds: 18
     expect_text: ["Export"]
     narration: "Before a visit, Ayesha chooses the sections and the language, English, Urdu or both, and downloads a summary PDF with a clear safety note. She can also export all of her data, including the original files, at any time."
+    highlight_narration: "Before a visit she downloads a summary PDF in English, Urdu or both, with a clear safety note."
     actions:
       - goto: /patient/summary
       - pause: 1000
@@ -311,7 +344,7 @@ scenes:
     role: patient
     min_seconds: 20
     expect_text: ["Profile"]
-    narration: "Notifications keep her up to date. Search finds anything in her records, like HbA1c, in seconds. Language preferences switch between English and Urdu, and the settings page holds her profile and security options."
+    narration: "Notifications keep her up to date about new records, doctor activity and missed doses. Search finds anything in her records, like HbA1c, in seconds. Language preferences switch the interface between English and Urdu, and the settings page holds her profile, emergency details and security options."
     actions:
       - goto: /patient/notifications
       - pause: 1200
@@ -323,6 +356,8 @@ scenes:
       - pause: 1200
       - goto: /patient/settings
       - pause: 1200
+      - scroll: 500
+      - pause: 1800
 
   - id: C15
     title: Onboarding (new patient)
@@ -330,11 +365,15 @@ scenes:
     role: onboarding
     min_seconds: 9
     expect_text: ["Full name"]
-    narration: "A new patient starts with a short onboarding form for basic details, allergies and existing conditions."
+    narration: "A new patient starts with a short onboarding form for basic details, blood group, allergies and existing conditions. Nothing else in the portal opens until it is complete."
     actions:
       - goto: /patient/onboarding
       - pause: 1500
       - scroll: 500
+      - pause: 1000
+      - scroll: 400
+      - pause: 1500
+      - scroll: top
       - pause: 1000
 
   # ------------------------------------------------------------------ D. Doctor journey
@@ -344,12 +383,14 @@ scenes:
     role: doctor_pending
     min_seconds: 9
     expect_text: ["pending"]
-    narration: "Doctors must be verified first. Dr. Sana Rehman has applied, but until an administrator checks her credentials, patient records stay locked."
+    narration: "Doctors must be verified first. Dr. Sana Rehman has applied with her registration details, but until an administrator checks her credentials, patient records, consultations and prescriptions all stay locked."
     actions:
       - goto: /doctor/overview
       - pause: 1500
       - goto: /doctor/patients
       - pause: 1500
+      - goto: /doctor/overview
+      - pause: 2500
 
   - id: D2
     title: Doctor dashboard and patients
@@ -358,13 +399,16 @@ scenes:
     role: doctor
     min_seconds: 14
     expect_text: ["Ayesha Khan"]
-    narration: "Dr. Imran Siddiqui is verified. His dashboard shows follow-ups, appointments and recent work, and his patient list includes only people who have shared their records with him."
+    narration: "Dr. Imran Siddiqui is verified. His dashboard shows pending follow-ups, today's appointments and recent work. His patient list includes only people who have shared their records with him, with the scope and expiry of each grant."
     actions:
       - goto: /doctor/overview
       - pause: 1400
       - goto: /doctor/patients
       - pause: 1200
       - highlight: { text: "Full records", ms: 1200 }
+      - pause: 1500
+      - scroll: 300
+      - pause: 1500
 
   - id: D3
     title: Patient workspace (every tab)
@@ -373,7 +417,8 @@ scenes:
     highlight: true
     min_seconds: 24
     expect_text: ["AI brief"]
-    narration: "In Ayesha's workspace the doctor sees her profile, allergies, medicines and labs, then her shared documents, past consultations and prescriptions. The AI brief summarizes her records with citations, to support the doctor's own review."
+    narration: "In Ayesha's workspace the doctor sees her profile, allergies, medicines and labs, then her shared documents, past consultations and prescriptions. The AI brief summarizes her records with citations, to support the doctor's own review. Without a full-records grant, the AI brief is not available."
+    highlight_narration: "Dr. Imran, a verified doctor, opens Ayesha's workspace. He sees her shared records, past consultations and prescriptions, and an AI brief with citations that supports, but never replaces, his own review."
     actions:
       - goto: "/doctor/patients/{state.patient_user_id}"
       - pause: 1200
@@ -397,7 +442,8 @@ scenes:
     highlight: true
     min_seconds: 24
     expect_text: ["Signed"]
-    narration: "After today's visit, Dr. Imran records a consultation note. He then drafts a prescription and signs it with his registered name. The signed prescription is added to Ayesha's records straight away."
+    narration: "After today's visit, Dr. Imran records a consultation note with the complaint and his assessment. He then drafts a prescription and signs it by typing his registered name and confirming that he reviewed every medicine. The signed prescription is added to Ayesha's records straight away, and she is notified."
+    highlight_narration: "After the visit he records a consultation note with the complaint and his assessment. Then he drafts a new prescription, confirms that he has reviewed every medicine, and signs it with his registered name. Ayesha receives the signed prescription straight away."
     actions:
       - goto: "/doctor/patients/{state.patient_user_id}"
       - click: { role: tab, name: "Consultations" }
@@ -428,7 +474,7 @@ scenes:
     role: doctor
     min_seconds: 20
     expect_text: ["PMDC"]
-    narration: "The doctor's own lists show his consultations, prescriptions with their signature status, upcoming appointments and invitations sent to patients. His profile holds the credentials that were verified."
+    narration: "The doctor's own lists show his consultations, prescriptions with their signature status, upcoming appointments and invitations sent to new patients. His profile holds the registration number and clinic details that the administrator verified."
     actions:
       - goto: /doctor/consultations
       - pause: 1200
@@ -440,15 +486,16 @@ scenes:
       - pause: 1200
       - goto: /doctor/profile
       - pause: 1300
+      - scroll: 400
+      - pause: 1500
 
   - id: D6
     title: Redeem the QR code
     route: /access/qr
     role: doctor
-    highlight: true
     min_seconds: 14
     expect_text: ["Ayesha"]
-    narration: "When a patient shows a QR code in the clinic, the verified doctor redeems it. Access is short-lived, counted against the code's limit and written to the patient's audit log."
+    narration: "When a patient shows a QR code in the clinic, the verified doctor opens the link and redeems it. Access is short-lived, counted against the code's limit of uses, and written to the patient's audit log, where she can review it later."
     actions:
       - goto: "/access/qr?token={state.qr_token}"
       - pause: 1200
@@ -465,7 +512,7 @@ scenes:
     highlight: false
     min_seconds: 16
     expect_text: ["Sana"]
-    narration: "Finally, the administrator reviews pending doctors. After checking Dr. Sana Rehman's credentials, the admin approves her, and her clinical features unlock."
+    narration: "Finally, the administrator reviews pending doctors. After checking Dr. Sana Rehman's registration details, the admin approves her with a short note. The decision is recorded in her verification history, she is notified, and her clinical features unlock."
     actions:
       - goto: /admin
       - type: { label: "Admin API key", value: "{var.admin_key}" }
@@ -484,3 +531,4 @@ scenes:
     highlight: true
     min_seconds: 7
     narration: "MediFact AI. Organized, patient-verified records, shared only with consent. Built with FastAPI, Next.js, Groq or Gemini, and Tesseract."
+    highlight_narration: "MediFact AI. Patient-verified records, shared only with consent."

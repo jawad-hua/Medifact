@@ -14,6 +14,8 @@ export interface Scene {
   min_seconds?: number;
   expect_text?: string[];
   narration: string;
+  /** shorter narration used in the highlights cut (falls back to narration) */
+  highlight_narration?: string;
   actions?: unknown[];
 }
 
